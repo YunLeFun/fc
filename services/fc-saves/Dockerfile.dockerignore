@@ -1,0 +1,8 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!services/
+!services/fc-saves/
+!services/fc-saves/package.json
+!services/fc-saves/server.mjs

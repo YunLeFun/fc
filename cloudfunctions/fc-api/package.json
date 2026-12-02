@@ -8,6 +8,7 @@
     "lib/app.js",
     "lib/repository.js",
     "lib/runtime.js",
+    "lib/saves.js",
     "scf_bootstrap"
   ],
   "dependencies": {
