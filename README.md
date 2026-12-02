@@ -73,7 +73,7 @@ pnpm lint:fix
 
 前端由 EdgeOne Makers（原 EdgeOne Pages）连接 Git 仓库构建并静态托管。登录使用 [`@yunlefun/sso`](https://www.npmjs.com/package/@yunlefun/sso) v3 顶层 Redirect + PKCE；CloudBase Auth 只在授权回跳时以 `persistence: 'none'` 临时加载，长期登录态由同源 `/api` 的 HttpOnly Cookie 管理。
 
-同仓库的 EdgeOne Node.js Cloud Function 在游客没有 FC Cookie 和 Authorization 时直接回答同源 `GET /api/session`。其余 API 请求代理到 CloudBase HTTP Function。选用 Node.js 运行时是因为云存档请求体可达约 1.5 MB，超过 Edge Function 的 1 MB 上限。BFF 验证会话、会员资格和 CSRF，广州 PostgreSQL 存储云存档，并在事务中校验归属和配额。普通访问不会加载 CloudBase 浏览器 SDK。
+同仓库的 EdgeOne Node.js Cloud Function 在游客没有 FC Cookie 和 Authorization 时直接回答同源 `GET /api/session`。其余 API 请求代理到 CloudBase HTTP Function。选用 Node.js 运行时是因为云存档请求体可达约 1.5 MB，超过 Edge Function 的 1 MB 上限。广州会话服务验证原 Cookie、续期并执行注销；BFF 核验会员资格和 CSRF，广州存档服务在 PostgreSQL 事务中校验归属和配额。普通访问不会加载 CloudBase 浏览器 SDK。
 
 前端可用环境变量：
 
@@ -99,7 +99,7 @@ CloudBase Function 运行时配置：
 部署资源要求：
 
 - SSO Client Registry 注册 `fc-web`，精确绑定 `https://fc.yunle.fun/` 与 `https://fc.elpsy.cn/`。
-- `ylf_app_sessions` 是服务端专用的旧会话集合。广州存档服务只接受 BFF 的独立凭据，按原 UID 校验归属。旧存档集合保存交接时的恢复基线。
+- `ylf_app_sessions` 是服务端专用的旧会话集合。广州会话服务和存档服务分别使用专用凭据，按原 UID 处理请求。旧库保留交接时的恢复基线。[FC 会话与定时清理](services/fc-sessions/README.md)
 - `fc-api` 使用 CloudBase `Nodejs20.19` HTTP Function，`scf_bootstrap` 监听端口 `9000`。
 - EdgeOne Makers 连接本 Git 仓库，按 `edgeone.json` 使用 Node.js 22、pnpm 10 构建 `dist`。
 - 游客打开游戏时，同源 `GET /api/session` 直接返回未登录状态，响应设置 `Cache-Control: no-store`。请求带有 FC 会话 Cookie 或 Authorization 时交给会话服务验证、续期或清除。

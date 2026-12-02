@@ -9,7 +9,6 @@ FROM node:26.13.1-alpine
 WORKDIR /app/services/fc-sessions
 COPY --from=dependencies /out/node_modules ./node_modules
 COPY services/fc-sessions/*.mjs ./
-COPY cloudfunctions/fc-api/lib/session-policy.js /app/cloudfunctions/fc-api/lib/
 USER node
 EXPOSE 8080
 CMD ["node", "server.mjs"]

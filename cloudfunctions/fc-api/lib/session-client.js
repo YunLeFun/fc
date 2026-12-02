@@ -1,17 +1,10 @@
 'use strict'
 
-const { ServerSessionService } = require('@yunlefun/server-session')
-const policy = require('./session-policy')
-const { FcSessionStore } = require('./session-store')
-
 class SessionsUnavailable extends Error {}
 class SessionConflict extends Error {}
 
-function sessionBackend(env, database, transport = fetch) {
+function sessionBackend(env, transport = fetch) {
   const mode = env.FC_SESSION_BACKEND
-  if (mode === 'cloudbase') {
-    return { sessions: new ServerSessionService({ store: new FcSessionStore({ database }), policy }) }
-  }
   const endpoint = 'https://auth.yunle.fun/internal/fc/sessions'
   const token = env.FC_SESSIONS_TOKEN
   async function call(operation, args) {

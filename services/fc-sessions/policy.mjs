@@ -1,6 +1,4 @@
-'use strict'
-
-module.exports = Object.freeze({
+export default Object.freeze({
   absoluteTtlMs: 30 * 24 * 60 * 60 * 1000,
   idleTtlMs: 7 * 24 * 60 * 60 * 1000,
   maxSessions: 5,

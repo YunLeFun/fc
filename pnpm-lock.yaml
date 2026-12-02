@@ -94,9 +94,6 @@ importers:
       '@yunlefun/server-session':
         specifier: 0.2.0
         version: 0.2.0
-      '@yunlefun/server-session-cloudbase':
-        specifier: 0.2.0
-        version: 0.2.0(@cloudbase/node-sdk@3.18.3(ws@8.21.0))
       '@yunlefun/sso':
         specifier: 0.6.1
         version: 0.6.1
@@ -1789,14 +1786,6 @@ packages:
     resolution: {integrity: sha512-JRgY90Sz8DDtPMsaDflvPMp9xYk69JZAmbuDvAquUVXKr2gEjqtzGNTTthLfckH0BzBqvnu31gb4a8TGLRe79g==}
     peerDependencies:
       vue: ^3.5.0
-
-  '@yunlefun/server-session-cloudbase@0.2.0':
-    resolution: {integrity: sha512-/1xapbvDNkzwOopUCHxYsF3jnVUJ0zYDACXeZInzDpjxtrlYKoIynjXST9ryPMQZDRaOGz1FbAsi8fOlFAxoTQ==}
-    peerDependencies:
-      '@cloudbase/node-sdk': ^3.18.3
-    peerDependenciesMeta:
-      '@cloudbase/node-sdk':
-        optional: true
 
   '@yunlefun/server-session@0.2.0':
     resolution: {integrity: sha512-p6mNMV+LY8iIK60DJrsJLw7AxSkwvn/8UHmpJto3H4hNBe/5RsiZBw/xpiGjB8UuIYbSZJ7EwgqxZDyP/1ff7A==}
@@ -6034,14 +6023,6 @@ snapshots:
   '@vueuse/shared@14.4.0(vue@3.5.38(typescript@6.0.3))':
     dependencies:
       vue: 3.5.38(typescript@6.0.3)
-
-  '@yunlefun/server-session-cloudbase@0.2.0(@cloudbase/node-sdk@3.18.3(ws@8.21.0))':
-    dependencies:
-      '@yunlefun/server-session': 0.2.0
-    optionalDependencies:
-      '@cloudbase/node-sdk': 3.18.3(ws@8.21.0)
-    transitivePeerDependencies:
-      - h3
 
   '@yunlefun/server-session@0.2.0': {}
 

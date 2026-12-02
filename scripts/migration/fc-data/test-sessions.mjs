@@ -64,10 +64,10 @@ print(json.dumps(dict(format=1,source=s.snapshot.SOURCE,scope=s.SCOPE,observedMs
     assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 401)
     const env = { FC_SESSION_BACKEND: 'postgres', FC_SESSIONS_URL: 'https://auth.yunle.fun/internal/fc/sessions', FC_SESSIONS_TOKEN: credential }
     const transport = (_, init) => fetch(url, init)
-    const backend = sessionBackend(env, null, transport)
+    const backend = sessionBackend(env, transport)
     await assert.rejects(backend.checkSessionBackend())
-    for (const config of [{}, { ...env, FC_SESSION_BACKEND: 'paused' }, { ...env, FC_SESSIONS_URL: 'https://other.invalid/internal/fc/sessions' }])
-      await assert.rejects(sessionBackend(config, null, transport).sessions.create({ userId: uid }))
+    for (const config of [{}, { ...env, FC_SESSION_BACKEND: 'cloudbase' }, { ...env, FC_SESSION_BACKEND: 'paused' }, { ...env, FC_SESSIONS_URL: 'https://other.invalid/internal/fc/sessions' }])
+      await assert.rejects(sessionBackend(config, transport).sessions.create({ userId: uid }))
     await owner.query('UPDATE fc.source_control SET session_authority=\'postgres\'')
     assert.throws(() => load(packet))
     await backend.checkSessionBackend()
