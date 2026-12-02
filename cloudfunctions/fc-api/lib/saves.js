@@ -1,25 +1,26 @@
 'use strict'
 
 const { randomUUID } = require('node:crypto')
-const { SaveLimitError } = require('./repository')
+
+class SaveLimitError extends Error {
+  constructor() {
+    super('Cloud save limit reached')
+    this.name = 'SaveLimitError'
+  }
+}
 
 class SaveStorageUnavailable extends Error {}
 
-function selectSaveRepository(legacy, env, transport = fetch) {
-  const backend = env.FC_SAVE_BACKEND ?? 'cloudbase'
-  if (backend === 'cloudbase')
-    return legacy
-  if (backend !== 'postgres' && backend !== 'paused')
-    throw new Error('Invalid FC_SAVE_BACKEND')
+function createSaveRepository(env, transport = fetch) {
   const token = env.FC_SAVES_TOKEN
-  const endpoint = env.FC_SAVES_URL
-  if (backend === 'postgres') {
-    const url = new URL(endpoint)
-    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.pathname !== '/internal/fc/saves' || !token || token.length < 32)
-      throw new Error('Configure the FC save endpoint and credential')
+  let endpoint
+  if (env.FC_SAVE_BACKEND === 'postgres' && typeof token === 'string' && token.length >= 32 && URL.canParse(env.FC_SAVES_URL)) {
+    const url = new URL(env.FC_SAVES_URL)
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/internal/fc/saves')
+      endpoint = url.href
   }
   async function call(operation, uid, fields) {
-    if (backend === 'paused')
+    if (!endpoint)
       throw new SaveStorageUnavailable()
     let body
     let response
@@ -57,7 +58,6 @@ function selectSaveRepository(legacy, env, transport = fetch) {
     await probe
   }
   return {
-    ...legacy,
     checkSaveBackend,
     listSaves: uid => call('list', uid),
     getSave: (uid, key) => call('get', uid, { key }),
@@ -66,4 +66,4 @@ function selectSaveRepository(legacy, env, transport = fetch) {
   }
 }
 
-module.exports = { SaveStorageUnavailable, selectSaveRepository }
+module.exports = { SaveLimitError, SaveStorageUnavailable, createSaveRepository }

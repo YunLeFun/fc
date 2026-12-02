@@ -25,7 +25,7 @@ FC 静态站点的最小同源 BFF。它验证云乐坊 SSO 双证明、签发�
 - `fc_save_quotas`: `ADMINONLY`，以用户 ID 为文档 ID；与存档写入/删除在同一事务更新。
 - `user_memberships`、`user_profiles`: `ADMINONLY`，只读复用。
 
-存档来源由 `FC_SAVE_BACKEND` 选择。postgres 模式使用服务端独立令牌和广州读写服务，paused 模式关闭存档调用。会员与旧 Cookie 仍通过现有后端验证。[安装、接管及回退](../../services/fc-saves/README.md)
+存档来源由 `FC_SAVE_BACKEND` 选择。postgres 模式使用服务端独立令牌和广州读写服务，paused 模式或缺少有效配置时关闭存档调用。恢复旧库须按手册回放差量并恢复旧函数包。会员与旧 Cookie 仍通过现有后端验证。[安装、接管及回退](../../services/fc-saves/README.md)
 
 ## Deployment order
 

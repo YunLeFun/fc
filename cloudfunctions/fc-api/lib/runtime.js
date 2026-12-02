@@ -9,8 +9,8 @@ const {
 } = require('@yunlefun/server-session')
 const { CloudBaseSessionStore } = require('@yunlefun/server-session-cloudbase')
 const { SsoIdentityProofError, verifySsoIdentityProof } = require('@yunlefun/sso/server')
-const { createFcRepository } = require('./repository')
-const { selectSaveRepository } = require('./saves')
+const { createAccountRepository } = require('./repository')
+const { createSaveRepository } = require('./saves')
 
 const CLOUDBASE_ENV_ID = process.env.CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490'
 const SESSION_CSRF_SCOPE = 'fc-web'
@@ -64,7 +64,7 @@ function createRuntime() {
     allowedOrigins: allowedOrigins(),
     deriveCsrfToken: token => deriveSessionCsrfToken(token, csrfSecret, SESSION_CSRF_SCOPE),
     maximumSaves,
-    repository: selectSaveRepository(createFcRepository(database, maximumSaves), process.env),
+    repository: { ...createAccountRepository(database), ...createSaveRepository(process.env) },
     sessions,
     verifyCsrfToken: (csrfToken, sessionToken) => verifySessionCsrfToken(
       csrfToken,

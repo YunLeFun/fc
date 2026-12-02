@@ -6,7 +6,7 @@ import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { setTimeout as delay } from 'node:timers/promises'
 import { createApiHandler } from '../../../cloudfunctions/fc-api/lib/app.js'
-import { selectSaveRepository } from '../../../cloudfunctions/fc-api/lib/saves.js'
+import { createSaveRepository } from '../../../cloudfunctions/fc-api/lib/saves.js'
 import { savesServer } from '../../../services/fc-saves/server.mjs'
 
 const require = createRequire(new URL('../../../services/fc-saves/package.json', import.meta.url))
@@ -58,7 +58,7 @@ try {
   const origin = 'https://fc.yunle.fun'
   const legacy = { isMember: async uid => uid === alice || uid === bob }
   const env = { FC_SAVE_BACKEND: 'postgres', FC_SAVES_TOKEN: token, FC_SAVES_URL: 'https://auth.yunle.fun/internal/fc/saves' }
-  const repository = selectSaveRepository(legacy, env, (_, init) => fetch(url, init))
+  const repository = { ...legacy, ...createSaveRepository(env, (_, init) => fetch(url, init)) }
   const app = await listen(createServer(createApiHandler({
     repository,
     maximumSaves: 5,
@@ -78,9 +78,13 @@ try {
   const input = { name: '进度 🕹', rom: 'test', state: '云'.repeat(500000), userId: bob }
   assert.equal((await call('/saves')).status, 503)
   assert.equal((await call('/health')).status, 503)
-  const paused = selectSaveRepository(legacy, { FC_SAVE_BACKEND: 'paused' })
-  await assert.rejects(paused.listSaves(alice))
-  assert.equal(await paused.isMember(alice), true)
+  for (const config of [{}, { FC_SAVE_BACKEND: 'cloudbase' }, { FC_SAVE_BACKEND: 'paused' }, { ...env, FC_SAVES_TOKEN: '' }]) {
+    let transportCalls = 0
+    const closed = createSaveRepository(config, () => ++transportCalls)
+    await assert.rejects(closed.listSaves(alice), { name: 'Error' })
+    await assert.rejects(closed.createSave(alice, input))
+    assert.equal(transportCalls, 0)
+  }
   assert.equal((await call('/saves', 'POST', a, input, 'invalid')).status, 403)
   assert.equal((await call('/saves', 'GET', randomBytes(32).toString('base64url'))).status, 401)
   await owner.query('UPDATE fc.source_control SET authority=\'saves-postgres\'')
