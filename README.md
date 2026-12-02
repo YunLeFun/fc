@@ -73,7 +73,7 @@ pnpm lint:fix
 
 前端由 EdgeOne Makers（原 EdgeOne Pages）连接 Git 仓库构建并静态托管。登录使用 [`@yunlefun/sso`](https://www.npmjs.com/package/@yunlefun/sso) v3 顶层 Redirect + PKCE；CloudBase Auth 只在授权回跳时以 `persistence: 'none'` 临时加载，长期登录态由同源 `/api` 的 HttpOnly Cookie 管理。
 
-同仓库的 EdgeOne Node.js Cloud Function 仅代理站点同源 `/api/*` 到 CloudBase HTTP Function；选用 Node.js 运行时是因为云存档请求体可达约 1.5 MB，超过 Edge Function 的 1 MB 上限。会员校验、存档上限和数据权限均在 CloudBase BFF 执行，普通访问不会加载 CloudBase 浏览器 SDK。
+同仓库的 EdgeOne Node.js Cloud Function 在游客没有 FC Cookie 和 Authorization 时直接回答同源 `GET /api/session`。其余 API 请求代理到 CloudBase HTTP Function。选用 Node.js 运行时是因为云存档请求体可达约 1.5 MB，超过 Edge Function 的 1 MB 上限。会员校验、存档上限和数据权限均在 CloudBase BFF 执行，普通访问不会加载 CloudBase 浏览器 SDK。
 
 前端可用环境变量：
 
@@ -130,3 +130,5 @@ VITE_PWA_ENABLED=false pnpm build
 
 - [ ] 手柄按键自定义
 - [ ] 更多游戏 ROM
+
+FC 云存档、配额和会话的 PostgreSQL 影子导入、对账与切换条件见[迁移手册](scripts/migration/fc-data/README.md)。
