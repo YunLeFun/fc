@@ -6,7 +6,7 @@ import process from 'node:process'
 import { checkServerIdentity } from 'node:tls'
 import { ServerSessionService } from '@yunlefun/server-session'
 import pg from 'pg'
-import policy from '../../cloudfunctions/fc-api/lib/session-policy.js'
+import policy from './policy.mjs'
 import { FcPostgresSessionStore } from './store.mjs'
 import { sweepSessions } from './sweep.mjs'
 

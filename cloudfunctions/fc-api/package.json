@@ -10,14 +10,11 @@
     "lib/runtime.js",
     "lib/saves.js",
     "lib/session-client.js",
-    "lib/session-policy.js",
-    "lib/session-store.js",
     "scf_bootstrap"
   ],
   "dependencies": {
     "@cloudbase/node-sdk": "^3.18.3",
     "@yunlefun/server-session": "0.2.0",
-    "@yunlefun/server-session-cloudbase": "0.2.0",
     "@yunlefun/sso": "0.6.1"
   }
 }
