@@ -31,6 +31,11 @@ def main():
                              capture_output=True, check=True, text=True)
         return sql(cmd.stdout, ok=ok)
 
+    invalid_ddl = "CREATE SCHEMA fc;\nALTER TABLE ONLY fc.other ALTER COLUMN col SET (pg_attver=2);\n"
+    result = subprocess.run([sys.executable, str(ROOT / "snapshot.py"), "portable-schema"],
+                            input=invalid_ddl, text=True, capture_output=True)
+    assert result.returncode != 0 and not result.stdout
+
     uid = "Legacy:Ab/012"
     doc = {"_id": "old-save", "name": "slot", "rom": "demo", "state": "old state", "userId": uid,
            "updatedAt": {"$numberDouble": "123.0"}}

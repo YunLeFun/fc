@@ -135,11 +135,13 @@ def main():
     if args.mode == "portable-schema":
         pattern = re.compile(r"ALTER TABLE ONLY fc\.(saves|quotas|sessions|source_control) "
                              r"ALTER COLUMN [a-z_][a-z_0-9]* SET \(pg_attver=[0-9]+\);")
+        statements = []
         for line in sys.stdin:
             if "pg_attver" in line:
                 require(pattern.fullmatch(line.rstrip("\r\n")), "unrecognized managed PostgreSQL column option")
             else:
-                sys.stdout.write(line)
+                statements.append(line)
+        sys.stdout.writelines(statements)
     elif args.mode == "readback":
         require(re.fullmatch("[0-9a-f]{64}", args.expect or ""), "supply the expected digest")
         result = summary(json.load(sys.stdin))
