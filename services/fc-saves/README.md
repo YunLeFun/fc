@@ -39,3 +39,5 @@ python3 rollback_saves.py apply --baseline "$BASELINE" --target "$TARGET" --expe
 ```
 
 工具只操作 FC 存档和配额，逐原键比对接管快照、旧库现值与冻结目标，保留已完成的回放，遇到第三种状态停止。它按记录插入、条件替换及删除；失败时两个服务应继续冻结，排错后可重试。两次从旧库读取完整文档并与目标比对通过后，才将来源改回 cloudbase，然后恢复已校验的旧 BFF 代码和配套环境。当前生产包已移除旧库的存档读写代码。回放全程不修改共享会话集合。
+
+接管后的生产函数包和配套环境已备份到 Restic 的 `/fc-saves/function.tar`。使用 `restic snapshots --tag fc-saves --path /fc-saves/function.tar` 定位恢复点。包内 function.zip 只访问广州存档服务；bridge.zip 是上一次可在两端切换的过渡包。恢复现行服务时选 function.zip 并保留 postgres 模式。最初旧版函数及原始环境保存在切换前归档。[生产恢复记录](https://github.com/YunLeFun/infra/blob/main/docs/recovery.md#fc-存档生产接管)
