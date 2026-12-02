@@ -7,6 +7,7 @@ const {
   verifySessionCsrfToken,
 } = require('@yunlefun/server-session')
 const { SsoIdentityProofError, verifySsoIdentityProof } = require('@yunlefun/sso/server')
+const { fcOidc } = require('./oidc')
 const { createAccountRepository } = require('./repository')
 const { createSaveRepository } = require('./saves')
 const { sessionBackend } = require('./session-client')
@@ -48,9 +49,13 @@ function allowedOrigins() {
 function createRuntime() {
   const database = cloudbase.init({ env: cloudbase.SYMBOL_CURRENT_ENV }).database()
   const csrfSecret = requiredSecret('FC_SESSION_CSRF_SECRET')
+  const loginMode = process.env.FC_LOGIN_MODE || 'legacy'
+  if (!['legacy', 'oidc'].includes(loginMode) || (loginMode === 'oidc' && !process.env.FC_OIDC_ISSUER))
+    throw new Error('FC login requires a supported mode and an explicit issuer in OIDC mode')
   const maximumSaves = positiveInteger(process.env.FC_MAX_CLOUD_SAVES, 20)
   return {
     allowedOrigins: allowedOrigins(),
+    oidc: loginMode === 'oidc' ? fcOidc(process.env.FC_OIDC_ISSUER) : undefined,
     deriveCsrfToken: token => deriveSessionCsrfToken(token, csrfSecret, SESSION_CSRF_SCOPE),
     maximumSaves,
     repository: { ...createAccountRepository(database), ...createSaveRepository(process.env) },
@@ -61,14 +66,16 @@ function createRuntime() {
       csrfSecret,
       SESSION_CSRF_SCOPE,
     ),
-    verifyIdentity: proof => verifySsoIdentityProof(proof, {
-      appId: FC_APP_ID,
-      clientId: 'fc-web',
-      cloudbaseEnvId: CLOUDBASE_ENV_ID,
-      issuer: 'https://www.yunle.fun',
-      jwksUrl: 'https://api.yunle.fun/sso-ticket',
-      requiredScope: 'identity:bootstrap',
-    }),
+    verifyIdentity: loginMode === 'legacy'
+      ? proof => verifySsoIdentityProof(proof, {
+        appId: FC_APP_ID,
+        clientId: 'fc-web',
+        cloudbaseEnvId: CLOUDBASE_ENV_ID,
+        issuer: 'https://www.yunle.fun',
+        jwksUrl: 'https://api.yunle.fun/sso-ticket',
+        requiredScope: 'identity:bootstrap',
+      })
+      : undefined,
     identityError: SsoIdentityProofError,
   }
 }

@@ -6,6 +6,7 @@
   "files": [
     "index.js",
     "lib/app.js",
+    "lib/oidc.js",
     "lib/repository.js",
     "lib/runtime.js",
     "lib/saves.js",
@@ -15,6 +16,7 @@
   "dependencies": {
     "@cloudbase/node-sdk": "^3.18.3",
     "@yunlefun/server-session": "0.2.0",
-    "@yunlefun/sso": "0.6.1"
+    "@yunlefun/sso": "0.6.1",
+    "jose": "6.2.6"
   }
 }
