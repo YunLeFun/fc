@@ -2,6 +2,9 @@ import type { SsoFailureReason } from '@yunlefun/sso'
 import { computed, ref } from 'vue'
 import { FcApiError, requestFcApi, setFcApiCsrfToken } from '../lib/fc-api'
 
+import { consumeFcOidcReturn, isFcOidcReturn, startFcOidc } from '../lib/fc-oidc'
+
+const useOidc = import.meta.env.VITE_FC_LOGIN_MODE === 'oidc'
 const ENV_ID = import.meta.env.VITE_CLOUDBASE_ENV ?? 'yunlefun-8g7ybcxc7345c490'
 const ACCESS_KEY = import.meta.env.VITE_CLOUDBASE_KEY as string | undefined
 const SSO_CLIENT_ID = import.meta.env.VITE_YLF_SSO_CLIENT_ID ?? 'fc-web'
@@ -44,7 +47,7 @@ const loading = ref(false)
 const isLoggedIn = computed(() => !!user.value)
 
 export function hasPendingSsoRedirect(): boolean {
-  return typeof window !== 'undefined' && /(?:^#|&)ylf_sso=/.test(window.location.hash)
+  return typeof window !== 'undefined' && (useOidc ? isFcOidcReturn() : /(?:^#|&)ylf_sso=/.test(window.location.hash))
 }
 
 function readCachedProfile(uid: string): YlfUser | null {
@@ -118,28 +121,41 @@ async function restoreSession(): Promise<void> {
 async function consumeRedirect(): Promise<LoginResult | null> {
   if (!hasPendingSsoRedirect())
     return null
-  const { consumeSsoRedirect } = await import('@yunlefun/sso')
-  const authorization = consumeSsoRedirect()
-  if (!authorization)
-    return { ok: false, reason: 'invalid_redirect' }
-  if (!authorization.ok)
-    return { ok: false, reason: authorization.reason }
-
-  const auth = await ensureProofAuth()
-  try {
-    const { adoptSsoIdentityProof } = await import('@yunlefun/sso/browser')
-    const proof = await adoptSsoIdentityProof(auth, authorization)
-    const payload = await requestFcApi<SessionPayload>('/session/login', {
-      body: JSON.stringify(proof),
+  if (useOidc) {
+    const callback = consumeFcOidcReturn()
+    if (!callback.ok)
+      return callback
+    const payload = await requestFcApi<SessionPayload>('/session/oidc/complete', {
       method: 'POST',
+      body: JSON.stringify(callback.proof),
     })
     applySession(payload)
     return { ok: true }
   }
-  finally {
-    await auth.signOut()
-    proofAuth = undefined
-    proofAuthInitialization = undefined
+  else {
+    const { consumeSsoRedirect } = await import('@yunlefun/sso')
+    const authorization = consumeSsoRedirect()
+    if (!authorization)
+      return { ok: false, reason: 'invalid_redirect' }
+    if (!authorization.ok)
+      return { ok: false, reason: authorization.reason }
+
+    const auth = await ensureProofAuth()
+    try {
+      const { adoptSsoIdentityProof } = await import('@yunlefun/sso/browser')
+      const proof = await adoptSsoIdentityProof(auth, authorization)
+      const payload = await requestFcApi<SessionPayload>('/session/login', {
+        body: JSON.stringify(proof),
+        method: 'POST',
+      })
+      applySession(payload)
+      return { ok: true }
+    }
+    finally {
+      await auth.signOut()
+      proofAuth = undefined
+      proofAuthInitialization = undefined
+    }
   }
 }
 
@@ -180,13 +196,19 @@ async function refreshSession(): Promise<void> {
 async function login(): Promise<LoginResult> {
   loading.value = true
   try {
-    const { startSsoRedirect } = await import('@yunlefun/sso')
-    await startSsoRedirect({
-      clientId: SSO_CLIENT_ID,
-      redirectUri: new URL('/', window.location.origin).href,
-      scope: ['identity:bootstrap'],
-    })
-    return { ok: true, redirecting: true }
+    if (useOidc) {
+      await startFcOidc()
+      return { ok: true, redirecting: true }
+    }
+    else {
+      const { startSsoRedirect } = await import('@yunlefun/sso')
+      await startSsoRedirect({
+        clientId: SSO_CLIENT_ID,
+        redirectUri: new URL('/', window.location.origin).href,
+        scope: ['identity:bootstrap'],
+      })
+      return { ok: true, redirecting: true }
+    }
   }
   catch (error) {
     console.error('云乐坊登录跳转失败', error)

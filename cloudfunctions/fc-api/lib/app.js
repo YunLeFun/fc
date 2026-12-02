@@ -1,6 +1,7 @@
 'use strict'
 
 const { Buffer } = require('node:buffer')
+const { FcLoginError } = require('./oidc')
 const { SaveLimitError, SaveStorageUnavailable } = require('./saves')
 const { SessionConflict, SessionsUnavailable } = require('./session-client')
 
@@ -173,8 +174,32 @@ function createApiHandler(runtime) {
         return
       }
 
+      if (request.method === 'POST' && ['/session/oidc/start', '/session/oidc/complete'].includes(route)) {
+        const origin = exactOrigin(request, runtime.allowedOrigins)
+        if (!runtime.oidc)
+          throw new ApiError(503, 'issuer_unavailable')
+        const body = await readJsonBody(request, 4096)
+        if (route === '/session/oidc/start') {
+          sendJson(response, 200, runtime.oidc.start(origin, body))
+          return
+        }
+        const uid = await runtime.oidc.exchange(origin, body)
+        const [member, user] = await Promise.all([runtime.repository.isMember(uid), runtime.repository.getUserProfile(uid)])
+        const issued = await runtime.sessions.create({ appId: 'fc', userId: uid })
+        sendJson(response, 200, {
+          authenticated: true,
+          csrfToken: runtime.deriveCsrfToken(issued.token),
+          member,
+          ok: true,
+          user,
+        }, { 'set-cookie': sessionCookie(issued.token) })
+        return
+      }
+
       if (request.method === 'POST' && route === '/session/login') {
         exactOrigin(request, runtime.allowedOrigins)
+        if (!runtime.verifyIdentity)
+          throw new ApiError(503, 'issuer_unavailable')
         const proof = await readJsonBody(request, 32 * 1024)
         const identity = await runtime.verifyIdentity(proof)
         const issued = await runtime.sessions.create({ appId: 'fc', userId: identity.userId })
@@ -274,11 +299,15 @@ function createApiHandler(runtime) {
         return
       }
 
-      if (['/session', '/session/login', '/session/logout', '/membership', '/saves'].includes(route) || saveId)
+      if (['/session', '/session/login', '/session/oidc/start', '/session/oidc/complete', '/session/logout', '/membership', '/saves'].includes(route) || saveId)
         throw new ApiError(405, 'method_not_allowed')
       throw new ApiError(404, 'not_found')
     }
     catch (error) {
+      if (error instanceof FcLoginError) {
+        sendJson(response, error.status, { ok: false, reason: error.reason })
+        return
+      }
       if (error instanceof runtime.identityError) {
         sendJson(response, error.statusCode, { ok: false, reason: error.code.toLowerCase() })
         return

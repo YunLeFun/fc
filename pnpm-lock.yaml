@@ -97,6 +97,9 @@ importers:
       '@yunlefun/sso':
         specifier: 0.6.1
         version: 0.6.1
+      jose:
+        specifier: 6.2.6
+        version: 6.2.6
 
   services/fc-saves:
     dependencies:

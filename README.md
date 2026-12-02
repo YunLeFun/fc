@@ -75,6 +75,8 @@ pnpm lint:fix
 
 同仓库的 EdgeOne Node.js Cloud Function 在游客没有 FC Cookie 和 Authorization 时直接回答同源 `GET /api/session`。其余 API 请求代理到 CloudBase HTTP Function。选用 Node.js 运行时是因为云存档请求体可达约 1.5 MB，超过 Edge Function 的 1 MB 上限。广州会话服务验证原 Cookie、续期并执行注销；BFF 核验会员资格和 CSRF，广州存档服务在 PostgreSQL 事务中校验归属和配额。普通访问不会加载 CloudBase 浏览器 SDK。
 
+广州预发支持自托管登录。给前端构建设置 `VITE_FC_LOGIN_MODE=oidc`，给对应的 BFF 设置 `FC_LOGIN_MODE=oidc` 和精确的 HTTPS `FC_OIDC_ISSUER`（含 `/api/auth`）。两个域名各自使用一个公开客户端，回调路径均为 `/`。浏览器在本标签页保管 PKCE verifier 并校验 state。BFF 兑换一次性授权码，校验签名、受众、客户端、nonce 与旧 UID，再签发原有的 FC 会话 Cookie。自托管构建不包含旧浏览器认证 SDK。两端默认采用生产现行的旧 SSO；回切时同步恢复两端配置并重新发布前端。[签发器登记及切换条件](https://github.com/YunLeFun/api/blob/main/docs/auth.md#fc-游戏机登录)
+
 前端可用环境变量：
 
 | 环境变量 | 说明 | 默认 |
@@ -82,6 +84,7 @@ pnpm lint:fix
 | `VITE_CLOUDBASE_ENV` | CloudBase 环境 ID | `yunlefun-8g7ybcxc7345c490` |
 | `VITE_CLOUDBASE_KEY` | publishable key（可选） | 空 |
 | `VITE_YLF_SSO_CLIENT_ID` | SSO Client Registry 标识 | `fc-web` |
+| `VITE_FC_LOGIN_MODE` | `oidc` 构建使用自托管签发器的登录页 | `legacy` |
 | `VITE_FC_API_BASE` | 同源 BFF 路径 | `/api` |
 | `VITE_FC_MAX_SAVES` | 云存档总数上限 | `20` |
 
