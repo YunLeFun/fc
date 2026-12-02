@@ -100,7 +100,8 @@ CloudBase Function 运行时配置：
 - `ylf_app_sessions`、`fc_saves`、`fc_save_quotas` 均为 server-only；`fc_saves` 需要 `userId + updatedAt(desc)` 复合索引。`fc_save_quotas` 每个用户只有一条计数记录，用于在事务中严格阻止并发请求突破 20 个存档上限。
 - `fc-api` 使用 CloudBase `Nodejs20.19` HTTP Function，`scf_bootstrap` 监听端口 `9000`。
 - EdgeOne Makers 连接本 Git 仓库，按 `edgeone.json` 使用 Node.js 22、pnpm 10 构建 `dist`。
-- `cloud-functions/api/[[default]].js` 将同源 `/api/*` 代理到 `https://api.yunle.fun/fc-api`；可通过 EdgeOne 环境变量 `FC_API_UPSTREAM_URL` 覆盖。
+- 游客打开游戏时，同源 `GET /api/session` 直接返回未登录状态，响应设置 `Cache-Control: no-store`。请求带有 FC 会话 Cookie 或 Authorization 时交给会话服务验证、续期或清除。
+- 同源入口 `cloud-functions/api/[[default]].js` 将登录、会员、存档和 `/api/health` 等其他请求转发到 `https://api.yunle.fun/fc-api`。可通过 EdgeOne 环境变量 `FC_API_UPSTREAM_URL` 指定上游。
 - EdgeOne 预览域名只验证静态资源、Functions 构建和 `/api/health`；SSO 回跳与 unsafe API 强制精确生产 Origin，因此完整登录/云存档验证应在上游就绪后切换 `fc.yunle.fun` 与 `fc.elpsy.cn`，并保留 DNS 回滚方案。
 
 本地构建 CloudBase Function 部署目录：

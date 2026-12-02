@@ -79,6 +79,16 @@ export async function proxyRequest(context, transport = requestUpstream) {
   if (requestUrl.pathname !== API_PREFIX && !requestUrl.pathname.startsWith(`${API_PREFIX}/`))
     return jsonResponse({ ok: false, reason: 'not_found' }, 404)
 
+  // The HttpOnly FC cookie is the credential for restoring a session. Let the
+  // session service validate, rotate or clear every supplied credential.
+  if (request.method === 'GET' && requestUrl.pathname === '/api/session'
+    && !request.headers.has('authorization')
+    && !/(?:^|;)\s*__Host-fc-session\s*(?:=|;|$)/.test(request.headers.get('cookie') || '')) {
+    const response = jsonResponse({ authenticated: false, ok: true }, 200)
+    response.headers.set('vary', 'Cookie, Authorization')
+    return response
+  }
+
   try {
     const target = upstreamUrl(
       requestUrl,

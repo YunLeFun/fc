@@ -22,6 +22,39 @@ describe('edgeOne API proxy', () => {
     expect(target.href).toBe(`${DEFAULT_UPSTREAM_BASE_URL}/saves/save-1?full=1`)
   })
 
+  it.each([undefined, 'lang=zh; analytics=1', 'other=__Host-fc-session=value'])('restores a guest locally without an FC credential (%s)', async (cookie) => {
+    const transport = vi.fn()
+    const request = new Request('https://fc.yunle.fun/api/session?refresh=1', {
+      headers: cookie ? { cookie } : {},
+    })
+    const response = await proxyRequest(createContext(request), transport)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ authenticated: false, ok: true })
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(response.headers.get('vary')).toBe('Cookie, Authorization')
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect(transport).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['GET', 'session', { cookie: 'lang=zh; __Host-fc-session=existing' }],
+    ['GET', 'session', { cookie: '__Host-fc-session=' }],
+    ['GET', 'session', { authorization: 'Bearer existing' }],
+    ['GET', 'membership', {}],
+    ['GET', 'saves', {}],
+    ['GET', 'health', {}],
+    ['POST', 'session/login', {}],
+    ['POST', 'session/logout', {}],
+    ['HEAD', 'session', {}],
+    ['GET', 'session/', {}],
+  ])('forwards %s %s with %j to the session service', async (method, path, headers) => {
+    const transport = vi.fn(async () => new Response(null, { status: 204 }))
+    const request = new Request(`https://fc.yunle.fun/api/${path}`, { method, headers })
+    const response = await proxyRequest(createContext(request), transport)
+    expect(transport).toHaveBeenCalledOnce()
+    expect(response.status).toBe(204)
+  })
+
   it('forwards cookies, origin and buffered request bodies to the upstream', async () => {
     const transport = vi.fn(async () => new Response('{"ok":true}', {
       headers: {
@@ -61,7 +94,7 @@ describe('edgeOne API proxy', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await proxyRequest(createContext(
-      new Request('https://fc.elpsy.cn/api/session'),
+      new Request('https://fc.elpsy.cn/api/session', { headers: { cookie: '__Host-fc-session=existing' } }),
       { FC_API_UPSTREAM_URL: 'http://127.0.0.1:9000/fc-api' },
     ), transport)
 
