@@ -107,6 +107,15 @@ importers:
         specifier: 8.23.1
         version: 8.23.1
 
+  services/fc-sessions:
+    dependencies:
+      '@yunlefun/server-session':
+        specifier: 0.2.0
+        version: 0.2.0
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
 packages:
 
   '@antfu/eslint-config@9.0.0':

@@ -43,16 +43,16 @@ def target_rows(export, baseline):
     return docs
 
 
-def changes(baseline, current, target):
+def changes(baseline, current, target, tables=TABLES):
     actions = []
-    for name in TABLES:
+    for name in tables:
         before, live, desired = ({row["_id"]: row for row in group[name]} for group in (baseline, current, target))
         for key in sorted(before.keys() | live.keys() | desired.keys()):
             old, now, new = before.get(key), live.get(key), desired.get(key)
             if now == new:
                 continue
             if now != old:
-                raise ValueError("legacy saves changed outside the handoff")
+                raise ValueError("legacy documents changed outside the handoff")
             if now is None:
                 actions.append((name, "INSERT", {"insert": name, "documents": [new]}))
                 continue
@@ -74,7 +74,7 @@ def write(name, kind, command):
                            "--cli-input-json", "file:///dev/stdin", "--output", "json"],
                           input=json.dumps(body), text=True, capture_output=True)
     if call.returncode or not json.loads(call.stdout).get("RequestId"):
-        raise RuntimeError("CloudBase save replay failed; keep writers paused and reconcile before retry")
+        raise RuntimeError("CloudBase document replay failed; keep writers paused and reconcile before retry")
 
 
 def main():

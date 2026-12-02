@@ -1,0 +1,33 @@
+name: yunlefun-fc-sessions
+services:
+  sessions:
+    image: ${FC_SESSIONS_IMAGE:?Set an immutable FC sessions image}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    env_file: /etc/yunlefun/fc/sessions.env
+    environment:
+      PGDATABASE: yunlefun_fc
+      PGUSER: ylf_fc_sessions
+      PGHOST: 10.0.0.3
+      PGSSLROOTCERT: /run/fc/root-ca.crt
+      PGPASSFILE: /run/fc/sessions.pgpass
+    volumes:
+      - /etc/yunlefun/fc/sessions.pgpass:/run/fc/sessions.pgpass:ro
+      - /etc/yunlefun/fc/root-ca.crt:/run/fc/root-ca.crt:ro
+    networks: [ingress]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.fc-sessions.rule: Host(`auth.yunle.fun`) && Path(`/internal/fc/sessions`)
+      traefik.http.routers.fc-sessions.entrypoints: websecure
+      traefik.http.routers.fc-sessions.tls: 'true'
+      traefik.http.services.fc-sessions.loadbalancer.server.port: '8080'
+networks:
+  ingress:
+    external: true
+    name: dokploy-network

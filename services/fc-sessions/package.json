@@ -1,0 +1,9 @@
+{
+  "name": "@yunlefun/fc-sessions",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@yunlefun/server-session": "0.2.0",
+    "pg": "8.23.1"
+  }
+}
