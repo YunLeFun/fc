@@ -90,10 +90,12 @@ export async function proxyRequest(context, transport = requestUpstream) {
   }
 
   try {
-    const target = upstreamUrl(
-      requestUrl,
-      context.env?.FC_API_UPSTREAM_URL || DEFAULT_UPSTREAM_BASE_URL,
-    )
+    const maintenance = (request.method === 'POST' && requestUrl.pathname === '/api/session/logout')
+      || (request.method === 'DELETE' && /^\/api\/saves\/[\w-]{1,128}$/.test(requestUrl.pathname))
+    const upstreamBase = maintenance
+      ? context.env?.FC_MAINTENANCE_UPSTREAM_URL || context.env?.FC_API_UPSTREAM_URL || 'https://auth.yunle.fun/fc-api'
+      : context.env?.FC_API_UPSTREAM_URL || DEFAULT_UPSTREAM_BASE_URL
+    const target = upstreamUrl(requestUrl, upstreamBase)
     const headers = new Headers(request.headers)
     cleanHopByHopHeaders(headers)
     // The FC API accepts JSON payloads only. Buffering avoids forwarding the

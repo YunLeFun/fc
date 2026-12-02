@@ -169,7 +169,7 @@ function createApiHandler(runtime) {
     const route = parseRoute(request.url)
     try {
       if (request.method === 'GET' && route === '/health') {
-        await Promise.all([runtime.repository.checkSaveBackend?.(), runtime.checkSessionBackend?.()])
+        await Promise.all([runtime.repository.checkAccountBackend?.(), runtime.repository.checkSaveBackend?.(), runtime.checkSessionBackend?.()])
         sendJson(response, 200, { ok: true })
         return
       }
@@ -308,7 +308,7 @@ function createApiHandler(runtime) {
         sendJson(response, error.status, { ok: false, reason: error.reason })
         return
       }
-      if (error instanceof runtime.identityError) {
+      if (runtime.identityError && error instanceof runtime.identityError) {
         sendJson(response, error.statusCode, { ok: false, reason: error.code.toLowerCase() })
         return
       }

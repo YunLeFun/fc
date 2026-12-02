@@ -42,7 +42,7 @@ def size(name, scope):
     return int(count.get("$numberInt", count.get("$numberLong")) if isinstance(count, dict) else count)
 
 
-def scan(collections=COLLECTIONS):
+def scan(collections=COLLECTIONS, projections=None):
     result = {}
     for name in collections:
         rows = []
@@ -55,6 +55,8 @@ def scan(collections=COLLECTIONS):
             if rows:
                 selection["_id"] = {"$gt": rows[-1]["_id"]}
             cmd = {"find": name, "filter": selection, "sort": {"_id": 1}, "limit": limit}
+            if projections is not None:
+                cmd["projection"] = {field: 1 for field in projections[name]}
             page = query(name, cmd)
             require(len(page) <= limit, "invalid source page")
             for row in page:

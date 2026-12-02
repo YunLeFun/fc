@@ -17,6 +17,22 @@ afterEach(() => {
 })
 
 describe('edgeOne API proxy', () => {
+  it('routes logout and save deletion to the hosted BFF and honors rollback configuration', async () => {
+    const upstream = vi.fn(async () => Response.json({ ok: true }))
+    for (const [method, path, expected] of [
+      ['POST', 'session/logout', 'auth.yunle.fun'],
+      ['DELETE', 'saves/Old-ID', 'auth.yunle.fun'],
+      ['GET', 'saves/Old-ID', 'api.yunle.fun'],
+      ['POST', 'session/login', 'api.yunle.fun'],
+    ]) {
+      await proxyRequest(createContext(new Request(`https://fc.yunle.fun/api/${path}`, { method })), upstream)
+      expect(upstream.mock.lastCall[0].hostname).toBe(expected)
+    }
+    const request = new Request('https://fc.elpsy.cn/api/session/logout', { method: 'POST' })
+    await proxyRequest(createContext(request, { FC_MAINTENANCE_UPSTREAM_URL: DEFAULT_UPSTREAM_BASE_URL }), upstream)
+    expect(upstream.mock.lastCall[0].hostname).toBe('api.yunle.fun')
+  })
+
   it('maps the same-origin API path to the CloudBase gateway', () => {
     const target = upstreamUrl(new URL('https://fc.elpsy.cn/api/saves/save-1?full=1'))
     expect(target.href).toBe(`${DEFAULT_UPSTREAM_BASE_URL}/saves/save-1?full=1`)

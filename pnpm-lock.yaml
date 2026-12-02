@@ -101,6 +101,18 @@ importers:
         specifier: 6.2.6
         version: 6.2.6
 
+  services/fc-bff:
+    dependencies:
+      '@yunlefun/server-session':
+        specifier: 0.2.0
+        version: 0.2.0
+      jose:
+        specifier: 6.2.6
+        version: 6.2.6
+      pg:
+        specifier: 8.23.1
+        version: 8.23.1
+
   services/fc-saves:
     dependencies:
       pg:
