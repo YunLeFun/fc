@@ -2,6 +2,7 @@
 
 const { Buffer } = require('node:buffer')
 const { SaveLimitError } = require('./repository')
+const { SaveStorageUnavailable } = require('./saves')
 
 const SESSION_COOKIE = '__Host-fc-session'
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
@@ -167,6 +168,7 @@ function createApiHandler(runtime) {
     const route = parseRoute(request.url)
     try {
       if (request.method === 'GET' && route === '/health') {
+        await runtime.repository.checkSaveBackend?.()
         sendJson(response, 200, { ok: true })
         return
       }
@@ -279,6 +281,10 @@ function createApiHandler(runtime) {
     catch (error) {
       if (error instanceof runtime.identityError) {
         sendJson(response, error.statusCode, { ok: false, reason: error.code.toLowerCase() })
+        return
+      }
+      if (error instanceof SaveStorageUnavailable) {
+        sendJson(response, 503, { ok: false, reason: 'storage_unavailable' })
         return
       }
       if (error instanceof SaveLimitError) {

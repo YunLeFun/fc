@@ -42,9 +42,9 @@ def size(name, scope):
     return int(count.get("$numberInt", count.get("$numberLong")) if isinstance(count, dict) else count)
 
 
-def scan():
+def scan(collections=COLLECTIONS):
     result = {}
-    for name in COLLECTIONS:
+    for name in collections:
         rows = []
         # A save may carry 1.5 MB of emulator state. Keep it within the API response limit.
         limit = 1 if name == "fc_saves" else 50

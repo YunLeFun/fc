@@ -5,6 +5,7 @@ trustPolicy: no-downgrade
 packages:
   - .
   - cloudfunctions/*
+  - services/fc-saves
 
 overrides:
   postcss: 8.5.18

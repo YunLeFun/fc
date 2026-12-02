@@ -1,0 +1,48 @@
+name: yunlefun-fc
+services:
+  saves:
+    image: ${FC_SAVES_IMAGE:?Set an immutable FC saves image}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    env_file: /etc/yunlefun/fc/saves.env
+    environment:
+      PGDATABASE: yunlefun_fc
+      PGUSER: ylf_fc_saves
+      PGHOST: 10.0.0.3
+      PGSSLROOTCERT: /run/fc/root-ca.crt
+      PGPASSFILE: /run/fc/saves.pgpass
+    volumes:
+      - /etc/yunlefun/fc/saves.pgpass:/run/fc/saves.pgpass:ro
+      - /etc/yunlefun/fc/root-ca.crt:/run/fc/root-ca.crt:ro
+    ports: ['127.0.0.1:3817:8080']
+    networks: [ingress]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.fc-saves.rule: Host(`auth.yunle.fun`) && Path(`/internal/fc/saves`)
+      traefik.http.routers.fc-saves.entrypoints: websecure
+      traefik.http.routers.fc-saves.tls: 'true'
+      traefik.http.services.fc-saves.loadbalancer.server.port: '8080'
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:8080/internal/fc/saves',{method:'POST',
+          headers:{authorization:'Bearer '+process.env.FC_SAVES_TOKEN},
+          body:JSON.stringify({operation:'list',uid:'health-'+crypto.randomUUID()})})
+          .then(async r=>{const b=await r.json();process.exit((r.status===409&&b.reason==='source_not_adopted')
+          ||(r.ok&&Array.isArray(b.value)&&b.value.length===0)?0:1)}).catch(()=>process.exit(1))
+      interval: 30s
+      timeout: 7s
+      start_period: 8s
+networks:
+  ingress:
+    external: true
+    name: dokploy-network

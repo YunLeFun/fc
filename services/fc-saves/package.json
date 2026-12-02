@@ -1,0 +1,8 @@
+{
+  "name": "@yunlefun/fc-saves",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
