@@ -9,6 +9,8 @@
     "lib/repository.js",
     "lib/runtime.js",
     "lib/saves.js",
+    "lib/session-client.js",
+    "lib/session-policy.js",
     "lib/session-store.js",
     "scf_bootstrap"
   ],

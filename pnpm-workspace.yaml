@@ -6,6 +6,7 @@ packages:
   - .
   - cloudfunctions/*
   - services/fc-saves
+  - services/fc-sessions
 
 overrides:
   postcss: 8.5.18

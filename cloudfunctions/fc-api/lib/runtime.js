@@ -3,14 +3,14 @@
 const process = require('node:process')
 const cloudbase = require('@cloudbase/node-sdk')
 const {
-  ServerSessionService,
   deriveSessionCsrfToken,
   verifySessionCsrfToken,
 } = require('@yunlefun/server-session')
 const { SsoIdentityProofError, verifySsoIdentityProof } = require('@yunlefun/sso/server')
 const { createAccountRepository } = require('./repository')
 const { createSaveRepository } = require('./saves')
-const { FC_APP_ID, FcSessionStore } = require('./session-store')
+const { sessionBackend } = require('./session-client')
+const { FC_APP_ID } = require('./session-store')
 
 const CLOUDBASE_ENV_ID = process.env.CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490'
 const SESSION_CSRF_SCOPE = 'fc-web'
@@ -49,23 +49,12 @@ function createRuntime() {
   const database = cloudbase.init({ env: cloudbase.SYMBOL_CURRENT_ENV }).database()
   const csrfSecret = requiredSecret('FC_SESSION_CSRF_SECRET')
   const maximumSaves = positiveInteger(process.env.FC_MAX_CLOUD_SAVES, 20)
-  const sessions = new ServerSessionService({
-    store: new FcSessionStore({ database }),
-    policy: {
-      absoluteTtlMs: 30 * 24 * 60 * 60 * 1000,
-      idleTtlMs: 7 * 24 * 60 * 60 * 1000,
-      maxSessions: 5,
-      rotationIntervalMs: 24 * 60 * 60 * 1000,
-      touchIntervalMs: 15 * 60 * 1000,
-    },
-  })
-
   return {
     allowedOrigins: allowedOrigins(),
     deriveCsrfToken: token => deriveSessionCsrfToken(token, csrfSecret, SESSION_CSRF_SCOPE),
     maximumSaves,
     repository: { ...createAccountRepository(database), ...createSaveRepository(process.env) },
-    sessions,
+    ...sessionBackend(process.env, database),
     verifyCsrfToken: (csrfToken, sessionToken) => verifySessionCsrfToken(
       csrfToken,
       sessionToken,

@@ -1,0 +1,12 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!services/
+!services/fc-sessions/
+!services/fc-sessions/package.json
+!services/fc-sessions/*.mjs
+!cloudfunctions/
+!cloudfunctions/fc-api/
+!cloudfunctions/fc-api/lib/
+!cloudfunctions/fc-api/lib/session-policy.js
