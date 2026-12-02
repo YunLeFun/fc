@@ -21,7 +21,7 @@ function publicSave(value) {
   return save
 }
 
-async function dispatch(pool, event, maximum) {
+export async function dispatchSave(pool, event, maximum) {
   if (typeof event?.uid !== 'string' || !event.uid || event.uid.includes('\0'))
     return { status: 400, reason: 'invalid_request' }
   const { uid, operation, key, input } = event
@@ -86,7 +86,7 @@ export function savesServer(pool, token, maximum) {
         chunks.push(chunk)
       }
       const event = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-      const { status, ...body } = await dispatch(pool, event, maximum)
+      const { status, ...body } = await dispatchSave(pool, event, maximum)
       reply(status, body)
     }
     catch (error) {

@@ -1,0 +1,17 @@
+**
+!package.json
+!pnpm-workspace.yaml
+!pnpm-lock.yaml
+!cloudfunctions/
+!cloudfunctions/fc-api/
+!cloudfunctions/fc-api/lib/
+!cloudfunctions/fc-api/lib/*.js
+!services/
+!services/fc-bff/
+!services/fc-bff/package.json
+!services/fc-bff/server.mjs
+!services/fc-saves/
+!services/fc-saves/server.mjs
+!services/fc-sessions/
+!services/fc-sessions/policy.mjs
+!services/fc-sessions/store.mjs

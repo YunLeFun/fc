@@ -1,0 +1,32 @@
+name: yunlefun-fc-bff
+services:
+  bff:
+    image: ${FC_BFF_IMAGE:?Set the verified FC BFF image}
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    env_file: /etc/yunlefun/fc-bff/runtime.env
+    environment:
+      FC_BFF_ROUTES: logout-and-delete
+    networks: [ingress]
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.fc-bff.rule: Host(`auth.yunle.fun`) && ((Method(`POST`) && Path(`/fc-api/session/logout`)) || (Method(`DELETE`) && PathPrefix(`/fc-api/saves/`)))
+      traefik.http.routers.fc-bff.entrypoints: websecure
+      traefik.http.routers.fc-bff.tls: 'true'
+      traefik.http.services.fc-bff.loadbalancer.server.port: '8080'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 12s
+      retries: 3
+      start_period: 12s
+networks:
+  ingress:
+    external: true
+    name: dokploy-network

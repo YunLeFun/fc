@@ -5,6 +5,7 @@ trustPolicy: no-downgrade
 packages:
   - .
   - cloudfunctions/*
+  - services/fc-bff
   - services/fc-saves
   - services/fc-sessions
 

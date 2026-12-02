@@ -9,6 +9,21 @@ function firstDoc(data) {
   return data || null
 }
 
+function publicProfile(userId, profile) {
+  if (!profile)
+    return { name: '云乐坊用户', uid: userId }
+  const name = typeof profile.nickname === 'string' && profile.nickname.trim()
+    ? profile.nickname.trim()
+    : typeof profile.login === 'string' && profile.login.trim()
+      ? profile.login.trim()
+      : '云乐坊用户'
+  return {
+    uid: userId,
+    name: name.slice(0, 128),
+    ...(typeof profile.avatar === 'string' && profile.avatar ? { avatar: profile.avatar.slice(0, 2048) } : {}),
+  }
+}
+
 function createAccountRepository(database) {
   async function readMembership(userId) {
     const collection = database.collection(MEMBERSHIP_COLLECTION)
@@ -29,21 +44,10 @@ function createAccountRepository(database) {
 
   async function getUserProfile(userId) {
     const profile = firstDoc((await database.collection(USER_PROFILE_COLLECTION).doc(userId).get())?.data)
-    if (!profile)
-      return { name: '云乐坊用户', uid: userId }
-    const name = typeof profile.nickname === 'string' && profile.nickname.trim()
-      ? profile.nickname.trim()
-      : typeof profile.login === 'string' && profile.login.trim()
-        ? profile.login.trim()
-        : '云乐坊用户'
-    return {
-      uid: userId,
-      name: name.slice(0, 128),
-      ...(typeof profile.avatar === 'string' && profile.avatar ? { avatar: profile.avatar.slice(0, 2048) } : {}),
-    }
+    return publicProfile(userId, profile)
   }
 
   return { getUserProfile, isMember }
 }
 
-module.exports = { createAccountRepository }
+module.exports = { createAccountRepository, publicProfile }

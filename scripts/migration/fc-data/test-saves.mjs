@@ -9,6 +9,7 @@ import { createApiHandler } from '../../../cloudfunctions/fc-api/lib/app.js'
 import { createSaveRepository } from '../../../cloudfunctions/fc-api/lib/saves.js'
 import { savesServer } from '../../../services/fc-saves/server.mjs'
 
+import { checkAccounts } from './test-accounts.mjs'
 import { testSessions } from './test-sessions.mjs'
 
 const require = createRequire(new URL('../../../services/fc-saves/package.json', import.meta.url))
@@ -115,6 +116,7 @@ try {
   assert.equal((await call('/saves', 'POST', a, { ...input, state: 'closed' })).status, 503)
   assert.equal((await owner.query('SELECT count(*) FROM fc.saves')).rows[0].count, '4')
   await testSessions({ owner, port, password, container, listen })
+  await checkAccounts({ owner, runtime, container, listen })
   console.log('FC HTTP BFF and PostgreSQL passed owner isolation, source freeze, concurrent quota, maximum save and deletion checks')
 }
 finally {
