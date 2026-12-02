@@ -1,8 +1,7 @@
 'use strict'
 
 const { Buffer } = require('node:buffer')
-const { SaveLimitError } = require('./repository')
-const { SaveStorageUnavailable } = require('./saves')
+const { SaveLimitError, SaveStorageUnavailable } = require('./saves')
 
 const SESSION_COOKIE = '__Host-fc-session'
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
