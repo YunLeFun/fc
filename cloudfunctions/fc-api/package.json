@@ -9,6 +9,7 @@
     "lib/repository.js",
     "lib/runtime.js",
     "lib/saves.js",
+    "lib/session-store.js",
     "scf_bootstrap"
   ],
   "dependencies": {
