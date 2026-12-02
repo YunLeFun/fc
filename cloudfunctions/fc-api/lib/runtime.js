@@ -7,10 +7,10 @@ const {
   deriveSessionCsrfToken,
   verifySessionCsrfToken,
 } = require('@yunlefun/server-session')
-const { CloudBaseSessionStore } = require('@yunlefun/server-session-cloudbase')
 const { SsoIdentityProofError, verifySsoIdentityProof } = require('@yunlefun/sso/server')
 const { createAccountRepository } = require('./repository')
 const { createSaveRepository } = require('./saves')
+const { FC_APP_ID, FcSessionStore } = require('./session-store')
 
 const CLOUDBASE_ENV_ID = process.env.CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490'
 const SESSION_CSRF_SCOPE = 'fc-web'
@@ -50,7 +50,7 @@ function createRuntime() {
   const csrfSecret = requiredSecret('FC_SESSION_CSRF_SECRET')
   const maximumSaves = positiveInteger(process.env.FC_MAX_CLOUD_SAVES, 20)
   const sessions = new ServerSessionService({
-    store: new CloudBaseSessionStore({ database }),
+    store: new FcSessionStore({ database }),
     policy: {
       absoluteTtlMs: 30 * 24 * 60 * 60 * 1000,
       idleTtlMs: 7 * 24 * 60 * 60 * 1000,
@@ -73,7 +73,7 @@ function createRuntime() {
       SESSION_CSRF_SCOPE,
     ),
     verifyIdentity: proof => verifySsoIdentityProof(proof, {
-      appId: 'fc',
+      appId: FC_APP_ID,
       clientId: 'fc-web',
       cloudbaseEnvId: CLOUDBASE_ENV_ID,
       issuer: 'https://www.yunle.fun',
