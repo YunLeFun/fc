@@ -90,6 +90,7 @@ export default defineConfig(({ mode }) => {
         'src/**/*.{test,spec}.ts',
         'cloud-functions/**/*.{test,spec}.{js,mjs}',
         'cloudfunctions/**/*.{test,spec}.{js,mjs}',
+        'services/**/*.{test,spec}.{js,mjs}',
       ],
       clearMocks: true,
     },

@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 import { checkServerIdentity } from 'node:tls'
 import { deriveSessionCsrfToken, ServerSessionService, verifySessionCsrfToken } from '@yunlefun/server-session'
+import { SsoIdentityProofError, verifySsoIdentityProof } from '@yunlefun/sso/server'
 import pg from 'pg'
 import app from '../../cloudfunctions/fc-api/lib/app.js'
 import oidc from '../../cloudfunctions/fc-api/lib/oidc.js'
@@ -85,9 +86,10 @@ function databaseServices(pool, maximum, pin) {
   }
 }
 
-export function hostedServer(env, pool, provider) {
+export function hostedServer(env, pool, provider, legacyVerifier) {
   const scope = env.FC_BFF_ROUTES
   const limited = scope === 'logout-and-delete'
+  const legacyEnabled = !limited && env.FC_LEGACY_SSO_ENABLED === '1'
   const secret = env.FC_SESSION_CSRF_SECRET
   const maximum = Number(env.FC_MAX_CLOUD_SAVES || 20)
   if ((!limited && scope !== 'all') || !secret || secret.length < 32 || !Number.isSafeInteger(maximum) || maximum < 1)
@@ -101,6 +103,17 @@ export function hostedServer(env, pool, provider) {
     maximumSaves: maximum,
     allowedOrigins: ['https://fc.yunle.fun', 'https://fc.elpsy.cn'],
     oidc: limited ? undefined : provider ?? oidc.fcOidc(env.FC_OIDC_ISSUER),
+    verifyIdentity: legacyEnabled
+      ? legacyVerifier ?? (proof => verifySsoIdentityProof(proof, {
+        appId: 'fc',
+        clientId: 'fc-web',
+        cloudbaseEnvId: env.CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490',
+        issuer: 'https://www.yunle.fun',
+        jwksUrl: 'https://api.yunle.fun/sso-ticket',
+        requiredScope: 'identity:bootstrap',
+      }))
+      : undefined,
+    identityError: legacyEnabled ? SsoIdentityProofError : undefined,
     deriveCsrfToken: token => deriveSessionCsrfToken(token, secret, 'fc-web'),
     verifyCsrfToken: (csrf, token) => verifySessionCsrfToken(csrf, token, secret, 'fc-web'),
   })
