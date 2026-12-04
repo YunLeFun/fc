@@ -1,41 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const sdk = vi.hoisted(() => {
-  const auth = {
-    signOut: vi.fn().mockResolvedValue(undefined),
-  }
-  const authFactory = vi.fn(() => auth)
-  const app: { auth?: typeof authFactory } = {}
-  const core = { init: vi.fn(() => app) }
-  const registerAuth = vi.fn(() => {
-    app.auth = authFactory
-  })
-  return {
-    adoptSsoIdentityProof: vi.fn().mockResolvedValue({
-      accessToken: 'access-token-proof',
-      identityAssertion: 'identity-assertion-proof',
-      nonce: 'n'.repeat(43),
-    }),
-    app,
-    auth,
-    authFactory,
-    consumeSsoRedirect: vi.fn(),
-    core,
-    registerAuth,
-    startSsoRedirect: vi.fn().mockResolvedValue(undefined),
-  }
-})
-
-vi.mock('@cloudbase/js-sdk/app', () => ({ default: sdk.core }))
-vi.mock('@cloudbase/js-sdk/auth', () => ({ registerAuth: sdk.registerAuth }))
-vi.mock('@yunlefun/sso', () => ({
-  consumeSsoRedirect: sdk.consumeSsoRedirect,
-  startSsoRedirect: sdk.startSsoRedirect,
-}))
-vi.mock('@yunlefun/sso/browser', () => ({
-  adoptSsoIdentityProof: sdk.adoptSsoIdentityProof,
-}))
-
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
     headers: { 'content-type': 'application/json' },
@@ -43,12 +7,12 @@ function jsonResponse(payload: unknown, status = 200): Response {
   })
 }
 
-describe('useYlfAuth SSO v3 会话', () => {
+describe('useYlfAuth OIDC 会话', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.resetModules()
-    delete sdk.app.auth
-    window.location.hash = ''
+    window.history.replaceState({}, '', 'http://localhost:3000/')
+    sessionStorage.clear()
     localStorage.clear()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
       authenticated: false,
@@ -56,7 +20,7 @@ describe('useYlfAuth SSO v3 会话', () => {
     })))
   })
 
-  it('普通访问只恢复 BFF 会话，不加载 CloudBase SDK', async () => {
+  it('普通访问只恢复 BFF 会话，不触发 OIDC 回调', async () => {
     const { useYlfAuth } = await import('./useYlfAuth')
     const state = useYlfAuth()
 
@@ -66,24 +30,23 @@ describe('useYlfAuth SSO v3 会话', () => {
     expect(fetch).toHaveBeenCalledWith('/api/session', expect.objectContaining({
       credentials: 'include',
     }))
-    expect(sdk.core.init).not.toHaveBeenCalled()
-    expect(sdk.consumeSsoRedirect).not.toHaveBeenCalled()
     expect(state.ready.value).toBe(true)
     expect(state.user.value).toBeNull()
   })
 
-  it('sSO 回跳使用 memory-only Auth 换取 BFF 会话后立即退出临时 Auth', async () => {
-    window.location.hash = '#ylf_sso=test'
-    sdk.consumeSsoRedirect.mockReturnValueOnce({
-      clientId: 'fc-web',
-      code: 'c'.repeat(43),
-      codeVerifier: 'v'.repeat(43),
-      issuer: 'https://www.yunle.fun',
-      nonce: 'n'.repeat(43),
-      ok: true,
-      redirectUri: 'https://fc.elpsy.cn/',
-      scope: ['identity:bootstrap'],
-    })
+  it('oIDC 回跳校验 PKCE 事务后换取 BFF 会话并支持带 CSRF 登出', async () => {
+    const stateToken = 's'.repeat(43)
+    const verifier = 'v'.repeat(43)
+    const nonce = 'n'.repeat(43)
+    sessionStorage.setItem('fc:oidc:pending', JSON.stringify({
+      issuer: 'https://auth.yunle.fun/api/auth',
+      nonce,
+      started: Date.now(),
+      state: stateToken,
+      verifier,
+    }))
+    window.history.replaceState({}, '', `http://localhost:3000/?code=auth-code-1&state=${stateToken}`)
+
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse({
         authenticated: true,
@@ -98,10 +61,15 @@ describe('useYlfAuth SSO v3 会话', () => {
     const state = useYlfAuth()
     await state.initAuth()
 
-    expect(sdk.authFactory).toHaveBeenCalledWith({ persistence: 'none' })
-    expect(sdk.adoptSsoIdentityProof).toHaveBeenCalledOnce()
-    expect(fetch).toHaveBeenCalledWith('/api/session/login', expect.objectContaining({ method: 'POST' }))
-    expect(sdk.auth.signOut).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledWith('/api/session/oidc/complete', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({
+        code: 'auth-code-1',
+        nonce,
+        verifier,
+      }),
+    }))
+    expect(window.location.search).toBe('')
     expect(state.user.value).toEqual({ uid: 'user-1', name: 'Tester' })
     expect(state.member.value).toBe(true)
 
@@ -111,15 +79,28 @@ describe('useYlfAuth SSO v3 会话', () => {
     expect(state.user.value).toBeNull()
   })
 
-  it('登录按钮发起顶层 PKCE redirect，不再创建弹窗', async () => {
+  it('登录按钮通过 /api/session/oidc/start 发起 PKCE 顶层跳转', async () => {
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        ...window.location,
+        assign,
+      },
+    })
+    const authUrl = 'https://auth.yunle.fun/api/auth/oauth2/authorize?client_id=fc-web'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({
+      issuer: 'https://auth.yunle.fun/api/auth',
+      url: authUrl,
+    })))
+
     const { useYlfAuth } = await import('./useYlfAuth')
     const result = await useYlfAuth().login()
 
     expect(result).toEqual({ ok: true, redirecting: true })
-    expect(sdk.startSsoRedirect).toHaveBeenCalledWith({
-      clientId: 'fc-web',
-      redirectUri: 'http://localhost:3000/',
-      scope: ['identity:bootstrap'],
-    })
+    expect(fetch).toHaveBeenCalledWith('/api/session/oidc/start', expect.objectContaining({
+      method: 'POST',
+    }))
+    expect(assign).toHaveBeenCalledWith(authUrl)
   })
 })

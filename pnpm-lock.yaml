@@ -12,15 +12,9 @@ importers:
 
   .:
     dependencies:
-      '@cloudbase/js-sdk':
-        specifier: ^3.4.6
-        version: 3.4.6
       '@fontsource/press-start-2p':
         specifier: ^5.2.7
         version: 5.2.7
-      '@yunlefun/sso':
-        specifier: ^0.6.1
-        version: 0.6.1
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
@@ -757,25 +751,6 @@ packages:
   '@cloudbase/database@1.4.3':
     resolution: {integrity: sha512-JzmdsGjy9LwzSQQ0Fv4OlNHNK61BRXdJSembTpy4408AQA3q2Ip3N5eB3v9OpAlFMvP/6MGmOQ/ZuUPKfJddJA==}
 
-  '@cloudbase/js-sdk@3.4.6':
-    resolution: {integrity: sha512-r2cuSl5QPRR7GRjTiX3ufPpCK1PPHge2lTAICwPa2FzJaaswa8sRt0fwetZgXgKtcbzW9cHZDKXgFvnCysFhyQ==}
-    bundledDependencies:
-      - '@cloudbase/ai'
-      - '@cloudbase/apis'
-      - '@cloudbase/app'
-      - '@cloudbase/auth'
-      - '@cloudbase/cloudrun'
-      - '@cloudbase/container'
-      - '@cloudbase/database'
-      - '@cloudbase/functions'
-      - '@cloudbase/model'
-      - '@cloudbase/mysql'
-      - '@cloudbase/oauth'
-      - '@cloudbase/realtime'
-      - '@cloudbase/storage'
-      - '@cloudbase/types'
-      - '@cloudbase/utilities'
-
   '@cloudbase/node-sdk@3.18.3':
     resolution: {integrity: sha512-qluLOIyPhK8AWmUeS1Qt/S4cV/07pv/L79Cne8beFove775FL9Wi2tSsawZuwGUygIUySljqQaLPUl+lrJ4Leg==}
     engines: {node: '>=12'}
@@ -797,9 +772,6 @@ packages:
 
   '@cloudbase/wx-cloud-client-sdk@1.7.1':
     resolution: {integrity: sha512-NzLOoYDAeoRh2lRjCtvr6yXu4KPVHqZtPxyv70e+3b2+dZIDE5S5gtU8daE7xS5u4TwPqKB/E2vmgRTYOsCS9w==}
-
-  '@cloudbase/wx-cloud-client-sdk@1.8.8':
-    resolution: {integrity: sha512-NuvDzKG0U68JSYzudNE9nh0sF3y5hUl/cz+mS+tk6TDLz+b1iikx+U+nR+bf+pfcJVhPW4Sjx+hI9CdKDA5/Ww==}
 
   '@csstools/color-helpers@6.0.2':
     resolution: {integrity: sha512-LMGQLS9EuADloEFkcTBR3BwV/CGHV7zyDxVRtVDTwdI2Ca4it0CCVTT9wCkxSgokjE5Ho41hEPgb8OEUwoXr6Q==}
@@ -1960,10 +1932,6 @@ packages:
     resolution: {integrity: sha512-Ry9wCtIZ5kGqkJoi6aD8KjxFZEx78guTQDnpXWiNthsxzrxAK/i8E6pCHAIZTbaEFWcOCvbecMukfK7XUvyLpQ==}
     engines: {node: '>=6.9.0'}
 
-  bson@7.2.0:
-    resolution: {integrity: sha512-YCEo7KjMlbNlyHhz7zAZNDpIpQbd+wOEHJYezv0nMYTn4x31eIUM2yomNNubclAt63dObUzKHWsBLJ9QcZNSnQ==}
-    engines: {node: '>=20.19.0'}
-
   buffer-equal-constant-time@1.0.1:
     resolution: {integrity: sha512-zRpUiDwd/xk6ADqPMATG8vc9VPrkck7T07OIx0gnjmJAnHnTVXNQG3vfvWNuiZIkwu9KrKdA1iJKfsfTVxE6NA==}
 
@@ -3076,9 +3044,6 @@ packages:
 
   lodash.unset@4.5.2:
     resolution: {integrity: sha512-bwKX88k2JhCV9D1vtE8+naDKlLiGrSmf8zi/Y9ivFHwbmRfA8RxS/aVJ+sIht2XOwqoNr4xUPUkGZpc1sHFEKg==}
-
-  lodash@4.18.1:
-    resolution: {integrity: sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==}
 
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
@@ -5076,18 +5041,6 @@ snapshots:
       lodash.set: 4.3.2
       lodash.unset: 4.5.2
 
-  '@cloudbase/js-sdk@3.4.6':
-    dependencies:
-      '@cloudbase/adapter-interface': 0.7.1
-      '@cloudbase/adapter-wx_mp': 1.3.1
-      '@cloudbase/wx-cloud-client-sdk': 1.8.8
-      '@mattiasbuelens/web-streams-adapter': 0.1.0
-      bson: 7.2.0
-      jwt-decode: 3.1.2
-      lodash: 4.18.1
-      text-encoding-shim: 1.0.5
-      web-streams-polyfill: 4.3.0
-
   '@cloudbase/node-sdk@3.18.3(ws@8.21.0)':
     dependencies:
       '@cloudbase/ai': 2.30.0
@@ -5139,11 +5092,6 @@ snapshots:
 
   '@cloudbase/wx-cloud-client-sdk@1.7.1':
     dependencies:
-      core-js-pure: 3.49.0
-
-  '@cloudbase/wx-cloud-client-sdk@1.8.8':
-    dependencies:
-      '@cloudbase/adapter-wx_mp': 1.3.1
       core-js-pure: 3.49.0
 
   '@csstools/color-helpers@6.0.2': {}
@@ -6193,8 +6141,6 @@ snapshots:
   bson@4.7.2:
     dependencies:
       buffer: 5.7.1
-
-  bson@7.2.0: {}
 
   buffer-equal-constant-time@1.0.1: {}
 
@@ -7393,8 +7339,6 @@ snapshots:
   lodash.sortby@4.7.0: {}
 
   lodash.unset@4.5.2: {}
-
-  lodash@4.18.1: {}
 
   longest-streak@3.1.0: {}
 
