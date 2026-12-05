@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { Buffer } from 'node:buffer'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import process from 'node:process'
@@ -14,6 +15,156 @@ import session from '../../cloudfunctions/fc-api/lib/session-client.js'
 import { dispatchSave } from '../fc-saves/server.mjs'
 import policy from '../fc-sessions/policy.mjs'
 import { FcPostgresSessionStore } from '../fc-sessions/store.mjs'
+
+const STORAGE_MEMBERSHIP_CONTRACT = 'file-quota-membership/v1'
+
+function validateHttpAccountUrl(raw, label) {
+  let url
+  try {
+    url = new URL(String(raw ?? ''))
+  }
+  catch {
+    throw new Error(`Configure a valid ${label}`)
+  }
+  const internalHttpHost = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || /^[a-z0-9-]+$/i.test(url.hostname)
+  if (url.username || url.password || url.search || url.hash
+    || !(url.protocol === 'https:' || (url.protocol === 'http:' && internalHttpHost))) {
+    throw new Error(`Configure an approved ${label}`)
+  }
+  return url.href
+}
+
+async function readBoundedJson(response, maxBytes) {
+  if (!response.body) {
+    const text = await response.text()
+    if (Buffer.byteLength(text, 'utf8') > maxBytes)
+      throw new Error('Response payload exceeded limit')
+    return JSON.parse(text)
+  }
+  let size = 0
+  const chunks = []
+  for await (const chunk of response.body) {
+    size += chunk.byteLength ?? chunk.length
+    if (size > maxBytes)
+      throw new Error('Response payload exceeded limit')
+    chunks.push(chunk)
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
+}
+
+export function httpAccounts({
+  profileUrl,
+  membershipUrl,
+  membershipToken,
+  membershipTenant = 'yunlefun-8g7ybcxc7345c490',
+  fetchImpl = fetch,
+}) {
+  const profileEndpoint = validateHttpAccountUrl(profileUrl, 'FC_ACCOUNT_PROFILE_URL')
+  const membershipEndpoint = validateHttpAccountUrl(membershipUrl, 'FC_ACCOUNT_MEMBERSHIP_URL')
+  if (typeof membershipTenant !== 'string' || !membershipTenant
+    || typeof membershipToken !== 'string' || !/^[\x21-\x7E]{32,512}$/.test(membershipToken)) {
+    throw new Error('Configure an approved FC HTTP membership credential')
+  }
+
+  async function isMember(uid, now = Date.now()) {
+    if (typeof uid !== 'string' || !uid.length || uid.length > 64 || uid !== uid.trim() || uid === 'anon')
+      throw new saves.SaveStorageUnavailable()
+    const nonce = randomBytes(32).toString('hex')
+    try {
+      const response = await fetchImpl(membershipEndpoint, {
+        method: 'POST',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'content-type': 'application/json',
+          'accept': 'application/json',
+          'authorization': `Bearer ${membershipToken}`,
+          'x-yunle-storage-membership': STORAGE_MEMBERSHIP_CONTRACT,
+        },
+        body: JSON.stringify({
+          contract: STORAGE_MEMBERSHIP_CONTRACT,
+          uid,
+          nonce,
+        }),
+      })
+      if (response.status !== 200)
+        throw new Error('Membership source unavailable')
+      const reply = await readBoundedJson(response, 4096)
+      const record = reply?.membership
+      const validRecord = record === null || (
+        record && typeof record === 'object' && !Array.isArray(record)
+        && Object.keys(record).length === 2
+        && Object.hasOwn(record, 'level')
+        && Object.hasOwn(record, 'expireAt')
+        && (record.level === null
+          || (typeof record.level === 'string' && record.level.length > 0 && record.level.length <= 128)
+          || (Number.isSafeInteger(record.level) && record.level !== 0))
+        && (record.expireAt === null
+          || (typeof record.expireAt === 'number' && Number.isFinite(record.expireAt) && record.expireAt > 0))
+      )
+      if (!reply || typeof reply !== 'object' || Array.isArray(reply)
+        || Object.keys(reply).length !== 6
+        || reply.contract !== STORAGE_MEMBERSHIP_CONTRACT
+        || reply.tenant !== membershipTenant
+        || reply.authority !== 'native'
+        || reply.uid !== uid
+        || reply.nonce !== nonce
+        || !validRecord) {
+        throw new Error('Unconfirmed membership projection')
+      }
+      return (record?.expireAt ?? 0) > now
+    }
+    catch {
+      throw new saves.SaveStorageUnavailable()
+    }
+  }
+
+  async function getUserProfile(uid) {
+    if (typeof uid !== 'string' || !uid.length || uid !== uid.trim())
+      throw new saves.SaveStorageUnavailable()
+    try {
+      const response = await fetchImpl(profileEndpoint, {
+        method: 'POST',
+        redirect: 'error',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3000),
+        headers: {
+          'content-type': 'application/json',
+          'accept': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'getProfile',
+          userId: uid,
+        }),
+      })
+      if (response.status !== 200)
+        throw new Error('Profile source unavailable')
+      const body = await readBoundedJson(response, 32768)
+      if (body === null)
+        return account.publicProfile(uid, null)
+      if (!body || typeof body !== 'object' || Array.isArray(body) || body.userId !== uid)
+        throw new Error('Unconfirmed profile projection')
+      return account.publicProfile(uid, {
+        nickname: body.nickname,
+        login: body.login,
+        avatar: body.avatar,
+      })
+    }
+    catch {
+      throw new saves.SaveStorageUnavailable()
+    }
+  }
+
+  return {
+    checkAccountBackend: async () => {
+      const probe = randomUUID()
+      await Promise.all([isMember(probe), getUserProfile(probe)])
+    },
+    getUserProfile,
+    isMember,
+  }
+}
 
 export function postgresAccounts(pool, pinnedHash) {
   if (pinnedHash != null && !/^[a-f0-9]{64}$/.test(pinnedHash))
@@ -42,7 +193,7 @@ export function postgresAccounts(pool, pinnedHash) {
   }
 }
 
-function databaseServices(pool, maximum, pin) {
+function databaseServices(pool, maximum, accounts) {
   const store = new FcPostgresSessionStore(pool)
   const sessions = new ServerSessionService({ store, policy })
   async function runSession(action) {
@@ -76,7 +227,7 @@ function databaseServices(pool, maximum, pin) {
       revoke: key => runSession(() => sessions.revoke(key)),
     },
     repository: {
-      ...postgresAccounts(pool, pin),
+      ...accounts,
       listSaves: uid => save('list', uid),
       getSave: (uid, key) => save('get', uid, { key }),
       createSave: (uid, input) => save('create', uid, { input }),
@@ -86,7 +237,7 @@ function databaseServices(pool, maximum, pin) {
   }
 }
 
-export function hostedServer(env, pool, provider, legacyVerifier) {
+export function hostedServer(env, pool, provider, legacyVerifier, accountProvider) {
   const scope = env.FC_BFF_ROUTES
   const limited = scope === 'logout-and-delete'
   const legacyEnabled = !limited && env.FC_LEGACY_SSO_ENABLED === '1'
@@ -96,10 +247,29 @@ export function hostedServer(env, pool, provider, legacyVerifier) {
     throw new Error('Configure the hosted FC routes, CSRF secret and save limit')
   if (!limited && (!pool || !env.FC_OIDC_ISSUER))
     throw new Error('Configure the hosted FC database and issuer')
+  let resolvedAccounts = accountProvider
+  if (!limited && !resolvedAccounts) {
+    const accountBackend = env.FC_ACCOUNT_BACKEND
+      || (env.FC_ACCOUNT_PROFILE_URL || env.FC_ACCOUNT_MEMBERSHIP_URL ? 'http' : 'postgres')
+    if (accountBackend === 'http') {
+      resolvedAccounts = httpAccounts({
+        profileUrl: env.FC_ACCOUNT_PROFILE_URL,
+        membershipUrl: env.FC_ACCOUNT_MEMBERSHIP_URL,
+        membershipToken: env.FC_ACCOUNT_MEMBERSHIP_TOKEN,
+        membershipTenant: env.FC_ACCOUNT_MEMBERSHIP_TENANT || 'yunlefun-8g7ybcxc7345c490',
+      })
+    }
+    else if (accountBackend === 'postgres') {
+      resolvedAccounts = postgresAccounts(pool, env.FC_ACCOUNT_SNAPSHOT_SHA256)
+    }
+    else {
+      throw new Error('Invalid FC account backend')
+    }
+  }
   const handle = app.createApiHandler({
     ...(limited
       ? { ...session.sessionBackend(env), repository: saves.createSaveRepository(env) }
-      : databaseServices(pool, maximum, env.FC_ACCOUNT_SNAPSHOT_SHA256)),
+      : databaseServices(pool, maximum, resolvedAccounts)),
     maximumSaves: maximum,
     allowedOrigins: ['https://fc.yunle.fun', 'https://fc.elpsy.cn'],
     oidc: limited ? undefined : provider ?? oidc.fcOidc(env.FC_OIDC_ISSUER),

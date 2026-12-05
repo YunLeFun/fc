@@ -2,7 +2,8 @@
 
 import { SsoIdentityProofError } from '@yunlefun/sso/server'
 import { afterEach, describe, expect, it } from 'vitest'
-import { hostedServer } from './server.mjs'
+import { SaveStorageUnavailable } from '../../cloudfunctions/fc-api/lib/saves.js'
+import { hostedServer, httpAccounts } from './server.mjs'
 
 const SECRET = 'a'.repeat(64)
 const ORIGIN = 'https://fc.yunle.fun'
@@ -140,5 +141,204 @@ describe('fc-bff dual login support', () => {
     expect(res.status).not.toBe(503)
     expect(res.status).toBeGreaterThanOrEqual(400)
     expect(res.status).toBeLessThan(500)
+  })
+})
+
+describe('fc-bff httpAccounts backend', () => {
+  const servers = []
+  const TOKEN = 't'.repeat(40)
+  const PROFILE_URL = 'http://yunlefun-main-api:3000/account-api'
+  const MEMBERSHIP_URL = 'http://yunlefun-main-api:3000/v1/finance/internal/storage-membership'
+
+  afterEach(async () => {
+    await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
+  })
+
+  it('reads profile, default profile on null, membership state, and health probe over HTTP', async () => {
+    const accounts = httpAccounts({
+      profileUrl: PROFILE_URL,
+      membershipUrl: MEMBERSHIP_URL,
+      membershipToken: TOKEN,
+      fetchImpl: async (url, init) => {
+        const payload = JSON.parse(init.body)
+        if (url === PROFILE_URL) {
+          expect(payload.action).toBe('getProfile')
+          if (payload.userId === 'user-with-profile') {
+            return new Response(JSON.stringify({
+              userId: 'user-with-profile',
+              nickname: 'PlayTester',
+              login: 'playtester',
+              avatar: 'https://cdn.yunle.fun/a.png',
+            }), { status: 200 })
+          }
+          return new Response('null', { status: 200 })
+        }
+        expect(url).toBe(MEMBERSHIP_URL)
+        expect(init.headers.authorization).toBe(`Bearer ${TOKEN}`)
+        expect(init.headers['x-yunle-storage-membership']).toBe('file-quota-membership/v1')
+        const expiryMap = new Map([
+          ['user-active', 4102444800000],
+          ['user-expired', 1000],
+        ])
+        const expireAt = expiryMap.get(payload.uid) ?? null
+        return new Response(JSON.stringify({
+          contract: 'file-quota-membership/v1',
+          uid: payload.uid,
+          nonce: payload.nonce,
+          tenant: 'yunlefun-8g7ybcxc7345c490',
+          authority: 'native',
+          membership: expireAt === null ? null : { level: 'official', expireAt },
+        }), { status: 200 })
+      },
+    })
+
+    await expect(accounts.getUserProfile('user-with-profile')).resolves.toEqual({
+      uid: 'user-with-profile',
+      name: 'PlayTester',
+      avatar: 'https://cdn.yunle.fun/a.png',
+    })
+    await expect(accounts.getUserProfile('user-without-profile')).resolves.toEqual({
+      uid: 'user-without-profile',
+      name: '云乐坊用户',
+    })
+    await expect(accounts.isMember('user-active', 2000)).resolves.toBe(true)
+    await expect(accounts.isMember('user-expired', 2000)).resolves.toBe(false)
+    await expect(accounts.isMember('user-none', 2000)).resolves.toBe(false)
+    await expect(accounts.checkAccountBackend()).resolves.toBeUndefined()
+  })
+
+  it('fails closed on nonce mismatch, uid mismatch, tenant/authority mismatch, non-200 status, and malformed JSON', async () => {
+    const scenarios = [
+      () => new Response(JSON.stringify({
+        contract: 'file-quota-membership/v1',
+        uid: 'u1',
+        nonce: 'wrong-nonce',
+        tenant: 'yunlefun-8g7ybcxc7345c490',
+        authority: 'native',
+        membership: null,
+      }), { status: 200 }),
+      body => new Response(JSON.stringify({
+        contract: 'file-quota-membership/v1',
+        uid: 'other-user',
+        nonce: body.nonce,
+        tenant: 'yunlefun-8g7ybcxc7345c490',
+        authority: 'native',
+        membership: null,
+      }), { status: 200 }),
+      body => new Response(JSON.stringify({
+        contract: 'file-quota-membership/v1',
+        uid: body.uid,
+        nonce: body.nonce,
+        tenant: 'wrong-tenant',
+        authority: 'shanghai',
+        membership: null,
+      }), { status: 200 }),
+      () => new Response('upstream error', { status: 503 }),
+      () => new Response('{not-json', { status: 200 }),
+    ]
+
+    for (const responder of scenarios) {
+      const accounts = httpAccounts({
+        profileUrl: PROFILE_URL,
+        membershipUrl: MEMBERSHIP_URL,
+        membershipToken: TOKEN,
+        fetchImpl: async (_url, init) => responder(JSON.parse(init.body)),
+      })
+      await expect(accounts.isMember('u1')).rejects.toBeInstanceOf(SaveStorageUnavailable)
+    }
+
+    const badProfile = httpAccounts({
+      profileUrl: PROFILE_URL,
+      membershipUrl: MEMBERSHIP_URL,
+      membershipToken: TOKEN,
+      fetchImpl: async () => new Response('{bad', { status: 200 }),
+    })
+    await expect(badProfile.getUserProfile('u1')).rejects.toBeInstanceOf(SaveStorageUnavailable)
+  })
+
+  it('wires FC_ACCOUNT_BACKEND=http and FC_LEGACY_SSO_ENABLED=0 without touching fc.read_account', async () => {
+    const queries = []
+    const client = {
+      async query(sql) {
+        queries.push(sql)
+        if (sql.includes('fc.list_saves'))
+          return { rows: [{ value: [] }] }
+        if (sql.includes('ORDER BY fc.integer_value'))
+          return { rows: [] }
+        if (sql.includes('SELECT doc FROM fc.sessions'))
+          return { rows: [{ doc: null }] }
+        return { rows: [], rowCount: 1 }
+      },
+      release() {},
+    }
+    const pool = {
+      query: client.query,
+      async connect() {
+        return client
+      },
+    }
+
+    const accounts = httpAccounts({
+      profileUrl: PROFILE_URL,
+      membershipUrl: MEMBERSHIP_URL,
+      membershipToken: TOKEN,
+      fetchImpl: async (url, init) => {
+        const body = JSON.parse(init.body)
+        if (url === PROFILE_URL)
+          return new Response(JSON.stringify({ userId: body.userId, nickname: 'HttpUser' }), { status: 200 })
+        return new Response(JSON.stringify({
+          contract: 'file-quota-membership/v1',
+          uid: body.uid,
+          nonce: body.nonce,
+          tenant: 'yunlefun-8g7ybcxc7345c490',
+          authority: 'native',
+          membership: { level: 'official', expireAt: 4102444800000 },
+        }), { status: 200 })
+      },
+    })
+
+    const server = hostedServer(
+      {
+        FC_BFF_ROUTES: 'all',
+        FC_LEGACY_SSO_ENABLED: '0',
+        FC_ACCOUNT_BACKEND: 'http',
+        FC_OIDC_ISSUER: 'https://auth.example/api/auth',
+        FC_SESSION_CSRF_SECRET: SECRET,
+      },
+      pool,
+      {
+        start: () => ({ url: 'https://auth.example/api/auth/oauth2/authorize' }),
+        exchange: async () => 'oidc-user-1',
+      },
+      undefined,
+      accounts,
+    )
+    servers.push(server)
+    const base = await listen(server)
+
+    const healthRes = await fetch(`${base}/health`)
+    expect(healthRes.status).toBe(200)
+
+    const loginRes = await fetch(`${base}/fc-api/session/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'origin': ORIGIN },
+      body: JSON.stringify({}),
+    })
+    expect(loginRes.status).toBe(503)
+    expect(await loginRes.json()).toEqual({ ok: false, reason: 'issuer_unavailable' })
+
+    const completeRes = await fetch(`${base}/fc-api/session/oidc/complete`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'origin': ORIGIN },
+      body: JSON.stringify({ code: 'auth-code' }),
+    })
+    expect(completeRes.status).toBe(200)
+    expect(await completeRes.json()).toMatchObject({
+      authenticated: true,
+      member: true,
+      ok: true,
+      user: { uid: 'oidc-user-1', name: 'HttpUser' },
+    })
+    expect(queries.some(sql => sql.includes('fc.read_account'))).toBe(false)
   })
 })

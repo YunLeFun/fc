@@ -14,4 +14,4 @@
 
 使用 `account_snapshot.py capture` 两次扫描并核对来源投影。将输出存入受限文件，用 `account_snapshot.py load-sql --snapshot <文件>` 生成给所有者执行的 psql 输入。相同快照可重试。导入在单一事务中处理新增、变更和删除，回读一致后推进水位。旧 UID 和旧键保留原值，新内部行键由 PostgreSQL 18 生成 UUIDv7。存在多条同 UID 的非规范会员记录且缺少规范记录时，导入会报告来源歧义。
 
-完整服务使用 `FC_BFF_ROUTES=all`、精确的 `FC_OIDC_ISSUER`、独立 `FC_SESSION_CSRF_SECRET` 和受限 PostgreSQL 连接。网络数据库使用 `PGSSLROOTCERT` 校验主机身份。隔离预发将 `FC_ACCOUNT_SNAPSHOT_SHA256` 固定为已核对的摘要。数据库进入 frozen 或更换摘要会拒绝读取。live 模式要求配置移除快照 pin，旧源导入会被拒绝。生产会员、退款、过期与注销变更形成持续可核对的同步或转移写方，并验证存量会话封禁传播后，才可放行完整入口。会话定时清理继续由既有单一调度方负责。
+完整服务使用 `FC_BFF_ROUTES=all`、`FC_LEGACY_SSO_ENABLED=0`、精确的 `FC_OIDC_ISSUER`、独立 `FC_SESSION_CSRF_SECRET` 和受限 PostgreSQL 连接。网络数据库使用 `PGSSLROOTCERT` 校验主机身份。生产环境推荐使用 `FC_ACCOUNT_BACKEND=http`（配合 `FC_ACCOUNT_PROFILE_URL`、`FC_ACCOUNT_MEMBERSHIP_URL` 及 `FC_ACCOUNT_MEMBERSHIP_TOKEN`）直接实时查询主服务资料与会员权限，不再依赖宿主机同步表。若回退使用本地同步表（`FC_ACCOUNT_BACKEND=postgres`），隔离预发可将 `FC_ACCOUNT_SNAPSHOT_SHA256` 固定为已核对的摘要，live 模式则移除快照 pin。会话定时清理继续由既有单一调度方负责。
