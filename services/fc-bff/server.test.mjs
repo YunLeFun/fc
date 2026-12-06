@@ -147,23 +147,24 @@ describe('fc-bff dual login support', () => {
 describe('fc-bff httpAccounts backend', () => {
   const servers = []
   const TOKEN = 't'.repeat(40)
-  const PROFILE_URL = 'http://yunlefun-main-api:3000/account-api'
-  const MEMBERSHIP_URL = 'http://yunlefun-main-api:3000/v1/finance/internal/storage-membership'
+  const PROFILE_URL = 'http://yunlefun-main-api:3000/v1/account/profiles'
+  const MEMBERSHIP_URL = 'http://yunlefun-main-api:3816/internal/v1/finance/storage-membership'
 
   afterEach(async () => {
     await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
   })
 
-  it('reads profile, default profile on null, membership state, and health probe over HTTP', async () => {
+  it('reads profile, default profile on 404 or null, membership state, and health probe over HTTP', async () => {
     const accounts = httpAccounts({
       profileUrl: PROFILE_URL,
       membershipUrl: MEMBERSHIP_URL,
       membershipToken: TOKEN,
       fetchImpl: async (url, init) => {
-        const payload = JSON.parse(init.body)
-        if (url === PROFILE_URL) {
-          expect(payload.action).toBe('getProfile')
-          if (payload.userId === 'user-with-profile') {
+        const parsed = new URL(url)
+        if (`${parsed.origin}${parsed.pathname}` === PROFILE_URL) {
+          expect(init.method).toBe('GET')
+          const userId = parsed.searchParams.get('userId')
+          if (userId === 'user-with-profile') {
             return new Response(JSON.stringify({
               userId: 'user-with-profile',
               nickname: 'PlayTester',
@@ -171,8 +172,9 @@ describe('fc-bff httpAccounts backend', () => {
               avatar: 'https://cdn.yunle.fun/a.png',
             }), { status: 200 })
           }
-          return new Response('null', { status: 200 })
+          return new Response('null', { status: 404 })
         }
+        const payload = JSON.parse(init.body)
         expect(url).toBe(MEMBERSHIP_URL)
         expect(init.headers.authorization).toBe(`Bearer ${TOKEN}`)
         expect(init.headers['x-yunle-storage-membership']).toBe('file-quota-membership/v1')
@@ -283,9 +285,10 @@ describe('fc-bff httpAccounts backend', () => {
       membershipUrl: MEMBERSHIP_URL,
       membershipToken: TOKEN,
       fetchImpl: async (url, init) => {
+        const parsed = new URL(url)
+        if (`${parsed.origin}${parsed.pathname}` === PROFILE_URL)
+          return new Response(JSON.stringify({ userId: parsed.searchParams.get('userId'), nickname: 'HttpUser' }), { status: 200 })
         const body = JSON.parse(init.body)
-        if (url === PROFILE_URL)
-          return new Response(JSON.stringify({ userId: body.userId, nickname: 'HttpUser' }), { status: 200 })
         return new Response(JSON.stringify({
           contract: 'file-quota-membership/v1',
           uid: body.uid,

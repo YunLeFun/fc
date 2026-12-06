@@ -124,20 +124,19 @@ export function httpAccounts({
     if (typeof uid !== 'string' || !uid.length || uid !== uid.trim())
       throw new saves.SaveStorageUnavailable()
     try {
-      const response = await fetchImpl(profileEndpoint, {
-        method: 'POST',
+      const targetUrl = new URL(profileEndpoint)
+      targetUrl.searchParams.set('userId', uid)
+      const response = await fetchImpl(targetUrl.href, {
+        method: 'GET',
         redirect: 'error',
         cache: 'no-store',
         signal: AbortSignal.timeout(3000),
         headers: {
-          'content-type': 'application/json',
-          'accept': 'application/json',
+          accept: 'application/json',
         },
-        body: JSON.stringify({
-          action: 'getProfile',
-          userId: uid,
-        }),
       })
+      if (response.status === 404)
+        return account.publicProfile(uid, null)
       if (response.status !== 200)
         throw new Error('Profile source unavailable')
       const body = await readBoundedJson(response, 32768)
