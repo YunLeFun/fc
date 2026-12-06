@@ -2,7 +2,7 @@
 
 import { SsoIdentityProofError } from '@yunlefun/sso/server'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SaveStorageUnavailable } from '../../cloudfunctions/fc-api/lib/saves.js'
+import { SaveStorageUnavailable } from './lib/saves.js'
 import { hostedServer, httpAccounts } from './server.mjs'
 
 const SECRET = 'a'.repeat(64)

@@ -8,7 +8,7 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 FROM node:26.13.1-alpine
 WORKDIR /app
 COPY --from=dependencies /out/node_modules ./node_modules
-COPY cloudfunctions/fc-api/lib/app.js cloudfunctions/fc-api/lib/oidc.js cloudfunctions/fc-api/lib/repository.js cloudfunctions/fc-api/lib/saves.js cloudfunctions/fc-api/lib/session-client.js ./cloudfunctions/fc-api/lib/
+COPY services/fc-bff/lib/package.json services/fc-bff/lib/app.js services/fc-bff/lib/oidc.js services/fc-bff/lib/repository.js services/fc-bff/lib/saves.js services/fc-bff/lib/session-client.js ./services/fc-bff/lib/
 COPY services/fc-bff/server.mjs ./services/fc-bff/
 COPY services/fc-sessions/policy.mjs services/fc-sessions/store.mjs ./services/fc-sessions/
 COPY services/fc-saves/server.mjs ./services/fc-saves/

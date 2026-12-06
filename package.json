@@ -17,7 +17,6 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:function": "node scripts/prepare-function-build.mjs",
     "preview": "vite preview",
     "serve": "vite preview",
     "lint": "eslint .",
