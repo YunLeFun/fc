@@ -10,13 +10,10 @@ const SESSION_TOKEN = 's'.repeat(43)
 const ORIGIN = 'https://fc.yunle.fun'
 const LEGACY_ORIGIN = 'https://fc.elpsy.cn'
 
-class IdentityError extends Error {}
-
 function runtime() {
   return {
     allowedOrigins: [ORIGIN, LEGACY_ORIGIN],
     deriveCsrfToken: vi.fn(() => 'csrf-token'),
-    identityError: IdentityError,
     maximumSaves: 20,
     repository: {
       createSave: vi.fn(async (_userId, input) => ({
@@ -51,12 +48,6 @@ function runtime() {
       })),
     },
     verifyCsrfToken: vi.fn(token => token === 'csrf-token'),
-    verifyIdentity: vi.fn(async () => ({
-      accountStatus: 'active',
-      displayName: 'Tester',
-      phoneVerified: true,
-      userId: 'user-1',
-    })),
   }
 }
 
@@ -77,29 +68,13 @@ describe('fc-api HTTP Function', () => {
     await new Promise(resolve => server.close(resolve))
   })
 
-  it('用双证明创建 host-only 会话', async () => {
+  it('已下线旧 /session/login 路由并返回 404', async () => {
     const response = await fetch(`${baseUrl}/session/login`, {
       body: JSON.stringify({ accessToken: 'proof', identityAssertion: 'assertion', nonce: 'nonce' }),
       headers: [['content-type', 'application/json'], ['origin', ORIGIN]],
       method: 'POST',
     })
-    const payload = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get('set-cookie')).toContain('__Host-fc-session=')
-    expect(response.headers.get('set-cookie')).toContain('HttpOnly; Secure; SameSite=Lax')
-    expect(payload).toMatchObject({ authenticated: true, csrfToken: 'csrf-token' })
-  })
-
-  it('拒绝非登记 Origin 的登录请求', async () => {
-    const response = await fetch(`${baseUrl}/session/login`, {
-      body: '{}',
-      headers: [['content-type', 'application/json'], ['origin', 'https://evil.example']],
-      method: 'POST',
-    })
-    expect(response.status).toBe(403)
-    expect(await response.json()).toMatchObject({ reason: 'origin_not_allowed' })
-    expect(deps.verifyIdentity).not.toHaveBeenCalled()
+    expect(response.status).toBe(404)
   })
 
   it('列表不返回大状态，读取单条存档时才返回 state', async () => {

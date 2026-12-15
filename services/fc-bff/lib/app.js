@@ -86,14 +86,6 @@ async function readJsonBody(request, maximumBytes) {
   }
 }
 
-function safeProfile(identity) {
-  return {
-    uid: identity.userId,
-    name: identity.displayName || identity.handle || '云乐坊用户',
-    ...(identity.avatarUrl ? { avatar: identity.avatarUrl } : {}),
-  }
-}
-
 function validSaveInput(input) {
   return input
     && typeof input === 'object'
@@ -196,24 +188,6 @@ function createApiHandler(runtime) {
         return
       }
 
-      if (request.method === 'POST' && route === '/session/login') {
-        exactOrigin(request, runtime.allowedOrigins)
-        if (!runtime.verifyIdentity)
-          throw new ApiError(503, 'issuer_unavailable')
-        const proof = await readJsonBody(request, 32 * 1024)
-        const identity = await runtime.verifyIdentity(proof)
-        const issued = await runtime.sessions.create({ appId: 'fc', userId: identity.userId })
-        const member = await runtime.repository.isMember(identity.userId)
-        sendJson(response, 200, {
-          authenticated: true,
-          csrfToken: runtime.deriveCsrfToken(issued.token),
-          member,
-          ok: true,
-          user: safeProfile(identity),
-        }, { 'set-cookie': sessionCookie(issued.token) })
-        return
-      }
-
       if (request.method === 'GET' && route === '/session') {
         const active = await resolveSession(request, response, runtime, true)
         if (!active) {
@@ -299,17 +273,13 @@ function createApiHandler(runtime) {
         return
       }
 
-      if (['/session', '/session/login', '/session/oidc/start', '/session/oidc/complete', '/session/logout', '/membership', '/saves'].includes(route) || saveId)
+      if (['/session', '/session/oidc/start', '/session/oidc/complete', '/session/logout', '/membership', '/saves'].includes(route) || saveId)
         throw new ApiError(405, 'method_not_allowed')
       throw new ApiError(404, 'not_found')
     }
     catch (error) {
       if (error instanceof FcLoginError) {
         sendJson(response, error.status, { ok: false, reason: error.reason })
-        return
-      }
-      if (runtime.identityError && error instanceof runtime.identityError) {
-        sendJson(response, error.statusCode, { ok: false, reason: error.code.toLowerCase() })
         return
       }
       if (error instanceof SessionsUnavailable) {

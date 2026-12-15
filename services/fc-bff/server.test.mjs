@@ -41,7 +41,7 @@ describe('fc-bff OIDC session routes', () => {
     await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
   })
 
-  it('keeps legacy /session/login disabled and starts OIDC authorization', async () => {
+  it('keeps legacy /session/login retired and starts OIDC authorization', async () => {
     const server = hostedServer(
       {
         FC_BFF_ROUTES: 'all',
@@ -58,8 +58,8 @@ describe('fc-bff OIDC session routes', () => {
       headers: { 'content-type': 'application/json', 'origin': ORIGIN },
       body: JSON.stringify({}),
     })
-    expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ ok: false, reason: 'issuer_unavailable' })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ ok: false, reason: 'not_found' })
 
     const oidcRes = await fetch(`${base}/fc-api/session/oidc/start`, {
       method: 'POST',
@@ -257,8 +257,8 @@ describe('fc-bff httpAccounts backend', () => {
       headers: { 'content-type': 'application/json', 'origin': ORIGIN },
       body: JSON.stringify({}),
     })
-    expect(loginRes.status).toBe(503)
-    expect(await loginRes.json()).toEqual({ ok: false, reason: 'issuer_unavailable' })
+    expect(loginRes.status).toBe(404)
+    expect(await loginRes.json()).toEqual({ ok: false, reason: 'not_found' })
 
     const completeRes = await fetch(`${base}/fc-api/session/oidc/complete`, {
       method: 'POST',

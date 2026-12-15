@@ -270,8 +270,6 @@ export function hostedServer(env, pool, provider, accountProvider) {
     maximumSaves: maximum,
     allowedOrigins: ['https://fc.yunle.fun', 'https://fc.elpsy.cn'],
     oidc: limited ? undefined : provider ?? oidc.fcOidc(env.FC_OIDC_ISSUER),
-    verifyIdentity: undefined,
-    identityError: undefined,
     deriveCsrfToken: token => deriveSessionCsrfToken(token, secret, 'fc-web'),
     verifyCsrfToken: (csrf, token) => verifySessionCsrfToken(csrf, token, secret, 'fc-web'),
   })
