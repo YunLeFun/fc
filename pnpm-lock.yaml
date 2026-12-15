@@ -85,9 +85,6 @@ importers:
       '@yunlefun/server-session':
         specifier: 0.2.0
         version: 0.2.0
-      '@yunlefun/sso':
-        specifier: 0.6.1
-        version: 0.6.1
       jose:
         specifier: 6.2.6
         version: 6.2.6
@@ -1710,9 +1707,6 @@ packages:
     peerDependenciesMeta:
       h3:
         optional: true
-
-  '@yunlefun/sso@0.6.1':
-    resolution: {integrity: sha512-AFzQHo/JhE8ogltJaFezEjqKl4JzA42C28jp4Ld2fdmVYAVD83t6aEWl4xGD2iUbgz4uiR0rhqAy4z0y6pAGuQ==}
 
   abbrev@2.0.0:
     resolution: {integrity: sha512-6/mh1E2u2YgEsCHdY0Yx5oW+61gZU+1vXaoiHHrpKeuRNNgFvS+/jrwHiQhB5apAf5oB7UB7E19ol2R2LKH8hQ==}
@@ -5653,10 +5647,6 @@ snapshots:
       vue: 3.5.38(typescript@6.0.3)
 
   '@yunlefun/server-session@0.2.0': {}
-
-  '@yunlefun/sso@0.6.1':
-    dependencies:
-      jose: 6.2.6
 
   abbrev@2.0.0: {}
 

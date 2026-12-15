@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-SOURCE = "yunlefun-8g7ybcxc7345c490"
+SOURCE = "yunlefun-prod"
 COLLECTIONS = ("fc_saves", "fc_save_quotas", "ylf_app_sessions")
 
 

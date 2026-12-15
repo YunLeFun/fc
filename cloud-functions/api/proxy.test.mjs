@@ -33,7 +33,7 @@ describe('edgeOne API proxy', () => {
     expect(upstream.mock.lastCall[0].hostname).toBe('api.yunle.fun')
   })
 
-  it('maps the same-origin API path to the CloudBase gateway', () => {
+  it('maps the same-origin API path to the upstream API gateway', () => {
     const target = upstreamUrl(new URL('https://fc.elpsy.cn/api/saves/save-1?full=1'))
     expect(target.href).toBe(`${DEFAULT_UPSTREAM_BASE_URL}/saves/save-1?full=1`)
   })

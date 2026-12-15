@@ -1,6 +1,5 @@
 // @vitest-environment node
 
-import { SsoIdentityProofError } from '@yunlefun/sso/server'
 import { afterEach, describe, expect, it } from 'vitest'
 import { SaveStorageUnavailable } from './lib/saves.js'
 import { hostedServer, httpAccounts } from './server.mjs'
@@ -35,71 +34,14 @@ async function listen(server) {
   return `http://127.0.0.1:${port}`
 }
 
-describe('fc-bff dual login support', () => {
+describe('fc-bff OIDC session routes', () => {
   const servers = []
 
   afterEach(async () => {
     await Promise.all(servers.splice(0).map(s => new Promise(resolve => s.close(resolve))))
   })
 
-  it('supports both legacy SSO login and OIDC start when FC_LEGACY_SSO_ENABLED=1', async () => {
-    const server = hostedServer(
-      {
-        FC_BFF_ROUTES: 'all',
-        FC_LEGACY_SSO_ENABLED: '1',
-        FC_OIDC_ISSUER: 'https://auth.example/api/auth',
-        FC_SESSION_CSRF_SECRET: SECRET,
-      },
-      mockPool(),
-      undefined,
-      async (proof) => {
-        if (proof?.accessToken !== 'valid-proof')
-          throw new SsoIdentityProofError(401, 'AUTH_REQUIRED', 'bad proof')
-        return {
-          accountStatus: 'active',
-          displayName: 'Tester',
-          phoneVerified: true,
-          userId: 'user-1',
-        }
-      },
-    )
-    servers.push(server)
-    const base = await listen(server)
-
-    const loginRes = await fetch(`${base}/fc-api/session/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'origin': ORIGIN },
-      body: JSON.stringify({ accessToken: 'valid-proof' }),
-    })
-    expect(loginRes.status).toBe(200)
-    expect(loginRes.headers.get('x-fc-backend')).toBe('self-hosted')
-    expect(loginRes.headers.get('set-cookie')).toContain('__Host-fc-session=')
-    const loginBody = await loginRes.json()
-    expect(loginBody).toMatchObject({ authenticated: true, member: true, ok: true, user: { uid: 'user-1' } })
-
-    const badProofRes = await fetch(`${base}/fc-api/session/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'origin': ORIGIN },
-      body: JSON.stringify({}),
-    })
-    expect(badProofRes.status).toBe(401)
-    expect(await badProofRes.json()).toEqual({ ok: false, reason: 'auth_required' })
-
-    const oidcRes = await fetch(`${base}/fc-api/session/oidc/start`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'origin': ORIGIN },
-      body: JSON.stringify({
-        state: 's'.repeat(43),
-        nonce: 'n'.repeat(43),
-        challenge: 'c'.repeat(43),
-      }),
-    })
-    expect(oidcRes.status).toBe(200)
-    const oidcBody = await oidcRes.json()
-    expect(oidcBody.url).toContain('https://auth.example/api/auth/oauth2/authorize?')
-  })
-
-  it('keeps legacy /session/login disabled by default when FC_LEGACY_SSO_ENABLED is unset', async () => {
+  it('keeps legacy /session/login disabled and starts OIDC authorization', async () => {
     const server = hostedServer(
       {
         FC_BFF_ROUTES: 'all',
@@ -118,29 +60,19 @@ describe('fc-bff dual login support', () => {
     })
     expect(res.status).toBe(503)
     expect(await res.json()).toEqual({ ok: false, reason: 'issuer_unavailable' })
-  })
 
-  it('rejects empty proof via real verifySsoIdentityProof when FC_LEGACY_SSO_ENABLED=1', async () => {
-    const server = hostedServer(
-      {
-        FC_BFF_ROUTES: 'all',
-        FC_LEGACY_SSO_ENABLED: '1',
-        FC_OIDC_ISSUER: 'https://auth.example/api/auth',
-        FC_SESSION_CSRF_SECRET: SECRET,
-      },
-      mockPool(),
-    )
-    servers.push(server)
-    const base = await listen(server)
-
-    const res = await fetch(`${base}/fc-api/session/login`, {
+    const oidcRes = await fetch(`${base}/fc-api/session/oidc/start`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'origin': ORIGIN },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        state: 's'.repeat(43),
+        nonce: 'n'.repeat(43),
+        challenge: 'c'.repeat(43),
+      }),
     })
-    expect(res.status).not.toBe(503)
-    expect(res.status).toBeGreaterThanOrEqual(400)
-    expect(res.status).toBeLessThan(500)
+    expect(oidcRes.status).toBe(200)
+    const oidcBody = await oidcRes.json()
+    expect(oidcBody.url).toContain('https://auth.example/api/auth/oauth2/authorize?')
   })
 })
 
@@ -187,7 +119,7 @@ describe('fc-bff httpAccounts backend', () => {
           contract: 'file-quota-membership/v1',
           uid: payload.uid,
           nonce: payload.nonce,
-          tenant: 'yunlefun-8g7ybcxc7345c490',
+          tenant: 'yunlefun-prod',
           authority: 'native',
           membership: expireAt === null ? null : { level: 'official', expireAt },
         }), { status: 200 })
@@ -215,7 +147,7 @@ describe('fc-bff httpAccounts backend', () => {
         contract: 'file-quota-membership/v1',
         uid: 'u1',
         nonce: 'wrong-nonce',
-        tenant: 'yunlefun-8g7ybcxc7345c490',
+        tenant: 'yunlefun-prod',
         authority: 'native',
         membership: null,
       }), { status: 200 }),
@@ -223,7 +155,7 @@ describe('fc-bff httpAccounts backend', () => {
         contract: 'file-quota-membership/v1',
         uid: 'other-user',
         nonce: body.nonce,
-        tenant: 'yunlefun-8g7ybcxc7345c490',
+        tenant: 'yunlefun-prod',
         authority: 'native',
         membership: null,
       }), { status: 200 }),
@@ -258,7 +190,7 @@ describe('fc-bff httpAccounts backend', () => {
     await expect(badProfile.getUserProfile('u1')).rejects.toBeInstanceOf(SaveStorageUnavailable)
   })
 
-  it('wires FC_ACCOUNT_BACKEND=http and FC_LEGACY_SSO_ENABLED=0 without touching fc.read_account', async () => {
+  it('wires FC_ACCOUNT_BACKEND=http without touching fc.read_account', async () => {
     const queries = []
     const client = {
       async query(sql) {
@@ -293,7 +225,7 @@ describe('fc-bff httpAccounts backend', () => {
           contract: 'file-quota-membership/v1',
           uid: body.uid,
           nonce: body.nonce,
-          tenant: 'yunlefun-8g7ybcxc7345c490',
+          tenant: 'yunlefun-prod',
           authority: 'native',
           membership: { level: 'official', expireAt: 4102444800000 },
         }), { status: 200 })
@@ -303,7 +235,6 @@ describe('fc-bff httpAccounts backend', () => {
     const server = hostedServer(
       {
         FC_BFF_ROUTES: 'all',
-        FC_LEGACY_SSO_ENABLED: '0',
         FC_ACCOUNT_BACKEND: 'http',
         FC_OIDC_ISSUER: 'https://auth.example/api/auth',
         FC_SESSION_CSRF_SECRET: SECRET,
@@ -313,7 +244,6 @@ describe('fc-bff httpAccounts backend', () => {
         start: () => ({ url: 'https://auth.example/api/auth/oauth2/authorize' }),
         exchange: async () => 'oidc-user-1',
       },
-      undefined,
       accounts,
     )
     servers.push(server)

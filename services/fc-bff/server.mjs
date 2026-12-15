@@ -5,7 +5,6 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 import { checkServerIdentity } from 'node:tls'
 import { deriveSessionCsrfToken, ServerSessionService, verifySessionCsrfToken } from '@yunlefun/server-session'
-import { SsoIdentityProofError, verifySsoIdentityProof } from '@yunlefun/sso/server'
 import pg from 'pg'
 import { dispatchSave } from '../fc-saves/server.mjs'
 import policy from '../fc-sessions/policy.mjs'
@@ -56,7 +55,7 @@ export function httpAccounts({
   profileUrl,
   membershipUrl,
   membershipToken,
-  membershipTenant = 'yunlefun-8g7ybcxc7345c490',
+  membershipTenant = 'yunlefun-prod',
   fetchImpl = fetch,
 }) {
   const profileEndpoint = validateHttpAccountUrl(profileUrl, 'FC_ACCOUNT_PROFILE_URL')
@@ -236,10 +235,9 @@ function databaseServices(pool, maximum, accounts) {
   }
 }
 
-export function hostedServer(env, pool, provider, legacyVerifier, accountProvider) {
+export function hostedServer(env, pool, provider, accountProvider) {
   const scope = env.FC_BFF_ROUTES
   const limited = scope === 'logout-and-delete'
-  const legacyEnabled = !limited && env.FC_LEGACY_SSO_ENABLED === '1'
   const secret = env.FC_SESSION_CSRF_SECRET
   const maximum = Number(env.FC_MAX_CLOUD_SAVES || 20)
   if ((!limited && scope !== 'all') || !secret || secret.length < 32 || !Number.isSafeInteger(maximum) || maximum < 1)
@@ -255,7 +253,7 @@ export function hostedServer(env, pool, provider, legacyVerifier, accountProvide
         profileUrl: env.FC_ACCOUNT_PROFILE_URL,
         membershipUrl: env.FC_ACCOUNT_MEMBERSHIP_URL,
         membershipToken: env.FC_ACCOUNT_MEMBERSHIP_TOKEN,
-        membershipTenant: env.FC_ACCOUNT_MEMBERSHIP_TENANT || 'yunlefun-8g7ybcxc7345c490',
+        membershipTenant: env.FC_ACCOUNT_MEMBERSHIP_TENANT || 'yunlefun-prod',
       })
     }
     else if (accountBackend === 'postgres') {
@@ -272,17 +270,8 @@ export function hostedServer(env, pool, provider, legacyVerifier, accountProvide
     maximumSaves: maximum,
     allowedOrigins: ['https://fc.yunle.fun', 'https://fc.elpsy.cn'],
     oidc: limited ? undefined : provider ?? oidc.fcOidc(env.FC_OIDC_ISSUER),
-    verifyIdentity: legacyEnabled
-      ? legacyVerifier ?? (proof => verifySsoIdentityProof(proof, {
-        appId: 'fc',
-        clientId: 'fc-web',
-        cloudbaseEnvId: env.CLOUDBASE_ENV_ID || 'yunlefun-8g7ybcxc7345c490',
-        issuer: 'https://www.yunle.fun',
-        jwksUrl: 'https://api.yunle.fun/sso-ticket',
-        requiredScope: 'identity:bootstrap',
-      }))
-      : undefined,
-    identityError: legacyEnabled ? SsoIdentityProofError : undefined,
+    verifyIdentity: undefined,
+    identityError: undefined,
     deriveCsrfToken: token => deriveSessionCsrfToken(token, secret, 'fc-web'),
     verifyCsrfToken: (csrf, token) => verifySessionCsrfToken(csrf, token, secret, 'fc-web'),
   })
