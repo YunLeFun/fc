@@ -17,6 +17,15 @@ afterEach(() => {
 })
 
 describe('edgeOne API proxy', () => {
+  it('reports the actual cloud function region on health checks only', async () => {
+    vi.stubEnv('TENCENTCLOUD_REGION', 'ap-guangzhou')
+    const upstream = async () => Response.json({ ok: true })
+    for (const path of ['health', 'membership']) {
+      const response = await proxyRequest(createContext(new Request(`https://fc.yunle.fun/api/${path}`)), upstream)
+      expect(response.headers.get('x-function-region')).toBe(path === 'health' ? 'ap-guangzhou' : null)
+    }
+  })
+
   it('routes logout and save deletion to the hosted BFF and honors rollback configuration', async () => {
     const upstream = vi.fn(async () => Response.json({ ok: true }))
     for (const [method, path, expected] of [

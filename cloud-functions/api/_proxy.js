@@ -1,5 +1,6 @@
 import { Buffer } from 'node:buffer'
 import { request as httpsRequest } from 'node:https'
+import process from 'node:process'
 
 const API_PREFIX = '/api'
 const DEFAULT_UPSTREAM_BASE_URL = 'https://api.yunle.fun/fc-api'
@@ -122,6 +123,10 @@ export async function proxyRequest(context, transport = requestUpstream) {
     const responseHeaders = new Headers(upstream.headers)
     cleanHopByHopHeaders(responseHeaders)
     responseHeaders.delete('content-length')
+    if (requestUrl.pathname === '/api/health') {
+      const region = process.env.TENCENTCLOUD_REGION || context.env?.TENCENTCLOUD_REGION || ''
+      responseHeaders.set('x-function-region', /^[a-z]{2}-[a-z]+$/.test(region) ? region : 'unknown')
+    }
     responseHeaders.set('cache-control', 'no-store')
     responseHeaders.set('x-content-type-options', 'nosniff')
 

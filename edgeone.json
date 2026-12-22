@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "nodeVersion": "22.17.1",
   "cloudFunctions": {
+    "regions": { "mainland": ["ap-guangzhou"] },
     "nodejs": {
       "maxDuration": 30
     }
